@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>映集 ReelSet — 桌面多媒体管理工具 · 高保真交互设计稿</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- SVG Icon Sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-logo" viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="12" rx="3" fill="currentColor" opacity=".28"/><rect x="7" y="7" width="12" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 11.5l4 2-4 2v-4z" fill="currentColor"/></symbol>
+      <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></symbol>
+      <symbol id="i-audio" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+      <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="5" width="15" height="14" rx="3"/><path d="M17 10l5-3v10l-5-3"/></symbol>
+      <symbol id="i-font" viewBox="0 0 24 24"><path d="M4 20L12 4l8 16M6.5 14h11M20 20h2"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+      <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7l9-5zM3 7l9 5 9-5M12 12v10"/></symbol>
+      <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></symbol>
+      <symbol id="i-caption" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M6 12h4M6 15h7M14 12h4M15 15h3"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 00-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 000-7.8z"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></symbol>
+      <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M1 1l22 22M16.7 11.5A10 10 0 0121 13M5 13a10 10 0 015.2-2.8M8.5 16.5a5 5 0 017 0M12 20h.01M2.5 9a15 15 0 014.4-3.2M10.7 4.1A15 15 0 0121.5 9"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 01-15.5 6.2L3 16M3 12a9 9 0 0115.5-6.2L21 8"/><path d="M3 21v-5h5M21 3v5h-5"/></symbol>
+      <symbol id="i-filter" viewBox="0 0 24 24"><path d="M22 3H2l8 9.5V19l4 2v-8.5L22 3z"/></symbol>
+      <symbol id="i-sort" viewBox="0 0 24 24"><path d="M11 5h10M11 9h7M11 13h4M3 17l3 3 3-3M6 5v15"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2z"/></symbol>
+      <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4L11 3H4v7l9.6 10.4a2 2 0 002.8 0l4.2-4.2a2 2 0 000-2.8z"/><circle cx="7.5" cy="7.5" r="1"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-square" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+      <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="16" cy="10" r="1" fill="currentColor"/><path d="M17.5 14.5c0 3-2.5 5-5.5 5a7.5 7.5 0 010-15 7.5 7.5 0 017.5 7.5c0 1.5-1 2.5-2 2.5z"/></symbol>
+      <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+      <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></symbol>
+      <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0zM12 9v4M12 17h.01"/></symbol>
+      <symbol id="i-hard-drive" viewBox="0 0 24 24"><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M5.5 13l2-8h9l2 8M6 17h.01M10 17h.01"/></symbol>
+      <symbol id="i-command" viewBox="0 0 24 24"><path d="M9 6V5a3 3 0 10-3 3h12a3 3 0 10-3-3v14a3 3 0 103-3H6a3 3 0 103 3V6z"/></symbol>
+      <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2v16z"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app-shell">
+    <!-- 自定义桌面标题栏 -->
+    <header class="titlebar">
+      <div class="titlebar-left">
+        <div class="brand-mark"><svg class="icon"><use href="#i-logo"/></svg></div>
+        <span class="brand-name">映集 <span>ReelSet</span></span>
+        <button class="library-switch" id="librarySwitch" title="切换媒体库">
+          <span class="lib-dot"></span>个人素材库<svg class="icon icon-xs"><use href="#i-chevron-down"/></svg>
+        </button>
+      </div>
+      <button class="global-search" id="openSearch" title="全局搜索 (Ctrl+K)">
+        <svg class="icon"><use href="#i-search"/></svg>
+        <span>搜索文件名、标签、路径、格式…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <div class="titlebar-right">
+        <button class="btn btn-primary btn-sm" id="quickScanBtn" title="立即增量扫描全部启用目录">
+          <svg class="icon"><use href="#i-refresh"/></svg><span>扫描目录</span>
+        </button>
+        <button class="icon-btn task-indicator" id="openTaskDrawer" title="任务中心">
+          <svg class="icon"><use href="#i-activity"/></svg><span class="task-badge" id="taskBadge">2</span>
+        </button>
+        <button class="icon-btn" id="themeToggle" title="切换深浅色主题">
+          <svg class="icon"><use href="#i-moon" id="themeIconUse"/></svg>
+        </button>
+        <div class="window-controls" aria-hidden="true">
+          <button title="最小化"><svg class="icon"><use href="#i-minus"/></svg></button>
+          <button title="最大化"><svg class="icon"><use href="#i-square"/></svg></button>
+          <button class="win-close" title="关闭（演示界面）"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- 左侧主导航 -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-scroll">
+          <nav class="nav-group" aria-label="媒体库导航">
+            <button class="nav-item" data-nav="overview">
+              <svg class="icon"><use href="#i-overview"/></svg><span>媒体总览</span>
+            </button>
+            <button class="nav-item" data-nav="all">
+              <svg class="icon"><use href="#i-grid"/></svg><span>全部媒体</span><span class="nav-count" id="totalCountNav">1,892</span>
+            </button>
+          </nav>
+
+          <div class="nav-section-label">核心分类 <span class="label-hint">默认开启</span></div>
+          <nav class="nav-group" id="coreCategoryNav">
+            <button class="nav-item" data-category="image"><svg class="icon cat-image"><use href="#i-image"/></svg><span>图片</span><span class="nav-count" data-count-for="image">1,284</span></button>
+            <button class="nav-item" data-category="audio"><svg class="icon cat-audio"><use href="#i-audio"/></svg><span>音频</span><span class="nav-count" data-count-for="audio">368</span></button>
+            <button class="nav-item" data-category="video"><svg class="icon cat-video"><use href="#i-video"/></svg><span>视频</span><span class="nav-count" data-count-for="video">96</span></button>
+          </nav>
+
+          <div class="nav-section-label">扩展分类 <span class="label-hint">可配置</span></div>
+          <nav class="nav-group" id="extCategoryNav">
+            <button class="nav-item" data-category="font"><svg class="icon cat-font"><use href="#i-font"/></svg><span>字体</span><span class="nav-count" data-count-for="font">48</span></button>
+            <button class="nav-item" data-category="design"><svg class="icon cat-design"><use href="#i-layers"/></svg><span>设计源文件</span><span class="nav-count" data-count-for="design">36</span></button>
+            <button class="nav-item" data-category="model"><svg class="icon cat-model"><use href="#i-cube"/></svg><span>3D 模型</span><span class="nav-count" data-count-for="model">22</span></button>
+            <button class="nav-item" data-category="doc"><svg class="icon cat-doc"><use href="#i-file-text"/></svg><span>文档与电子书</span><span class="nav-count" data-count-for="doc">24</span></button>
+            <button class="nav-item" data-category="other"><svg class="icon cat-other"><use href="#i-caption"/></svg><span>字幕与素材包</span><span class="nav-count" data-count-for="other">14</span></button>
+          </nav>
+
+          <div class="nav-section-label">智能视图</div>
+          <nav class="nav-group">
+            <button class="nav-item" data-nav="recent"><svg class="icon"><use href="#i-clock"/></svg><span>最近添加</span></button>
+            <button class="nav-item" data-nav="favorites"><svg class="icon"><use href="#i-heart"/></svg><span>我的收藏</span><span class="nav-count" id="favCountNav">12</span></button>
+            <button class="nav-item" data-nav="collections"><svg class="icon"><use href="#i-bookmark"/></svg><span>精选合集</span><span class="nav-count">6</span></button>
+            <button class="nav-item" data-nav="duplicates"><svg class="icon"><use href="#i-copy"/></svg><span>重复与相似</span><span class="nav-pill warn">3</span></button>
+            <button class="nav-item" data-nav="offline"><svg class="icon"><use href="#i-wifi-off"/></svg><span>离线文件</span><span class="nav-count" id="offlineCountNav">0</span></button>
+          </nav>
+
+          <div class="nav-section-label with-action">来源目录 <button class="mini-add" id="sidebarAddDir" title="添加目录"><svg class="icon icon-xs"><use href="#i-plus"/></svg></button></div>
+          <nav class="nav-group source-nav" id="sourceNav"></nav>
+        </div>
+
+        <div class="sidebar-footer">
+          <button class="storage-card" data-nav="settings" data-settings-tab="performance">
+            <div class="storage-row"><span><svg class="icon icon-sm"><use href="#i-database"/></svg> 本地索引与缓存</span><strong>2.4 / 10 GB</strong></div>
+            <div class="progress-track thin"><span style="width:24%"></span></div>
+          </button>
+          <div class="sidebar-footer-actions">
+            <button class="nav-item" data-nav="settings"><svg class="icon"><use href="#i-settings"/></svg><span>设置</span></button>
+            <a class="icon-btn" href="./design-system.html" target="_blank" title="打开设计规范与页面说明（新窗口）"><svg class="icon"><use href="#i-info"/></svg></a>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 主内容区 -->
+      <main class="main-content" id="mainContent" tabindex="-1"></main>
+
+      <!-- 右侧详情检查器 -->
+      <aside class="inspector hidden" id="inspector" aria-label="文件详情"></aside>
+    </div>
+  </div>
+
+  <!-- 全局搜索 / 命令面板 -->
+  <div class="overlay hidden" id="searchOverlay">
+    <div class="command-palette" role="dialog" aria-modal="true" aria-label="全局搜索">
+      <div class="command-input-row">
+        <svg class="icon"><use href="#i-search"/></svg>
+        <input id="commandInput" type="text" autocomplete="off" placeholder="搜索名称、扩展名、标签、目录… 试试 type:video 或 ext:raw" />
+        <button class="key-esc" data-close="searchOverlay">ESC</button>
+      </div>
+      <div class="command-shortcuts">
+        <button data-query="type:image">图片</button><button data-query="type:video">视频</button><button data-query="type:audio">音频</button><button data-query="tag:冰岛">标签：冰岛</button><button data-query="ext:raw">RAW 原片</button><button data-query="fav:true">已收藏</button>
+      </div>
+      <div class="command-results" id="commandResults"></div>
+      <div class="command-footer"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 查看详情</span><span><kbd>Ctrl K</kbd> 唤起搜索</span><span class="spacer"></span><span>本地索引 · 即时响应</span></div>
+    </div>
+  </div>
+
+  <!-- 大图/播放预览模态窗 -->
+  <div class="preview-overlay hidden" id="previewOverlay" role="dialog" aria-modal="true" aria-label="媒体预览">
+    <div class="preview-topbar">
+      <div class="preview-title-wrap">
+        <button class="icon-btn" data-close="previewOverlay"><svg class="icon"><use href="#i-x"/></svg></button>
+        <div><strong id="previewTitle">—</strong><span id="previewSubtitle">—</span></div>
+      </div>
+      <div class="preview-toolbar">
+        <button class="btn btn-ghost btn-sm" id="prevPreviewBtn"><svg class="icon"><use href="#i-chevron-left"/></svg>上一个</button>
+        <button class="btn btn-ghost btn-sm" id="nextPreviewBtn">下一个<svg class="icon"><use href="#i-chevron-right"/></svg></button>
+        <span class="toolbar-divider"></span>
+        <button class="btn btn-ghost btn-sm" id="zoomPreviewBtn"><svg class="icon"><use href="#i-maximize"/></svg><span>100%</span></button>
+        <button class="btn btn-ghost btn-sm" id="openExternalBtn"><svg class="icon"><use href="#i-external"/></svg>用默认应用打开</button>
+      </div>
+    </div>
+    <div class="preview-stage" id="previewStage"></div>
+    <div class="preview-bottombar" id="previewBottom"></div>
+  </div>
+
+  <!-- 筛选与任务抽屉遮罩（独立分层，避免切换抽屉时互相抢占） -->
+  <div class="drawer-backdrop hidden" id="filterBackdrop"></div>
+  <div class="drawer-backdrop task-backdrop hidden" id="taskBackdrop"></div>
+  <aside class="filter-drawer hidden" id="filterDrawer" aria-label="高级筛选">
+    <div class="drawer-header"><div><strong>高级筛选</strong><span class="muted-text">组合条件，仅过滤当前索引</span></div><button class="icon-btn" data-close="filterDrawer"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="drawer-body" id="filterDrawerBody"></div>
+    <div class="drawer-footer"><button class="btn btn-ghost" id="resetFiltersBtn">重置全部</button><button class="btn btn-primary" id="applyFiltersBtn">应用筛选</button></div>
+  </aside>
+
+  <!-- 通用对话框 -->
+  <div class="overlay hidden" id="actionOverlay">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header"><div id="actionModalTitle"><strong>标题</strong></div><button class="icon-btn" data-close="actionOverlay"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="modal-body" id="actionModalBody"></div>
+      <div class="modal-footer" id="actionModalFooter"></div>
+    </div>
+  </div>
+
+  <!-- 任务中心抽屉 -->
+  <aside class="task-drawer hidden" id="taskDrawer" aria-label="任务中心">
+    <div class="drawer-header"><div><strong>任务中心</strong><span class="muted-text">扫描、缩略图与索引进度</span></div><button class="icon-btn" data-close="taskDrawer"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="drawer-body" id="taskDrawerBody"></div>
+  </aside>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="./js/app.js"></script>
+</body>
+</html>

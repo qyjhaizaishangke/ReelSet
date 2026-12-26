@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" width="640" height="420">
+  <defs><radialGradient id="bg"><stop stop-color="#3a4052"/><stop offset="1" stop-color="#1d212c"/></radialGradient></defs>
+  <rect width="640" height="420" fill="url(#bg)"/>
+  <g stroke="#5e6a85" stroke-width="1" opacity=".35"><path d="M0 340h640M60 300l-40 120M140 300l-24 120M220 300l-8 120M300 300l8 120M380 300l24 120M460 300l40 120M540 300l56 120"/><ellipse cx="320" cy="344" rx="220" ry="36" fill="none"/></g>
+  <g fill="#4d88a8" fill-opacity=".34" stroke="#9be2ff" stroke-width="2">
+    <polygon points="206,166 356,128 446,176 294,218"/>
+    <polygon points="206,166 294,218 294,292 206,238"/>
+    <polygon points="294,218 446,176 446,248 294,292"/>
+    <polygon points="224,198 382,156 472,202 310,248"/>
+    <polygon points="224,198 310,248 310,310 224,258"/>
+  </g>
+  <g stroke="#7cc7ee" stroke-width="1" opacity=".55"><path d="M238 178l92 50M274 166l92 50M310 156l92 48M252 204l0 56M292 218l0 58M336 206l0 56M380 194l0 56"/></g>
+</svg>

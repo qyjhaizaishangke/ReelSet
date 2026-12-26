@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 600" width="480" height="600">
+  <rect width="480" height="600" fill="#f2eee6"/>
+  <rect x="36" y="36" width="408" height="528" fill="none" stroke="#1d2422" stroke-width="2"/>
+  <text x="62" y="92" font-family="Georgia, serif" font-size="40" font-weight="700" fill="#1d2422">FORM &amp;</text>
+  <text x="62" y="136" font-family="Georgia, serif" font-size="40" font-style="italic" fill="#d4583b">Space</text>
+  <rect x="62" y="176" width="356" height="248" fill="#214e4a"/>
+  <circle cx="240" cy="300" r="84" fill="#e7a76f"/>
+  <path d="M156 384l84-168 84 168z" fill="#f2eee6" opacity=".9"/>
+  <text x="62" y="474" font-family="sans-serif" font-size="15" fill="#1d2422" letter-spacing="2">ARCHITECTURE ANNUAL · ISSUE 12</text>
+  <line x1="62" y1="492" x2="418" y2="492" stroke="#1d2422"/>
+  <text x="62" y="526" font-family="serif" font-size="14" fill="#4d5552">城市公共空间与光影秩序研究报告</text>
+</svg>

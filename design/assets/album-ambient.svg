@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c9e2dc"/><stop offset="1" stop-color="#4c7c78"/></linearGradient></defs>
+  <rect width="400" height="400" fill="url(#g)"/>
+  <path d="M52 286L150 90l88 196z" fill="#f7f2e8" opacity=".86"/>
+  <circle cx="270" cy="142" r="58" fill="#ef8b62" opacity=".88"/>
+  <rect x="82" y="292" width="236" height="2" fill="#193b38"/>
+  <text x="82" y="334" fill="#193b38" font-family="sans-serif" font-size="20" font-weight="600" letter-spacing="3">AERIAL DRIFT</text>
+</svg>

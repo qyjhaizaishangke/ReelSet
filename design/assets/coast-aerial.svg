@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" width="640" height="420">
+  <defs><linearGradient id="sea" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#123f54"/><stop offset=".5" stop-color="#1f7b88"/><stop offset="1" stop-color="#5cc6bd"/></linearGradient></defs>
+  <rect width="640" height="420" fill="url(#sea)"/>
+  <path d="M420-20c-38 84-18 126-62 176s-104 48-136 122S170 390 130 440H660V-20z" fill="#d8c7a3"/>
+  <path d="M456-20c-30 92-8 126-58 186s-108 60-142 126-54 112-84 148" stroke="#effff9" stroke-width="18" fill="none" opacity=".7"/>
+  <path d="M488-20c-26 104-10 138-52 198s-100 72-134 134-48 98-78 128" stroke="#9be7dc" stroke-width="36" fill="none" opacity=".3"/>
+  <g stroke="#b8fff3" stroke-width="2" fill="none" opacity=".28"><path d="M40 68c80-30 160 20 246-14"/><path d="M24 128c96-24 156 28 242-8"/><path d="M58 304c40-22 78-18 116-4"/><path d="M14 354c56-20 104-10 142 4"/></g>
+  <path d="M570 0l70 0v420H460c18-38 56-72 48-118-8-50 34-86 22-136-10-44 26-92 40-166z" fill="#5c7455" opacity=".8"/>
+</svg>
