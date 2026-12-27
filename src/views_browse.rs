@@ -548,6 +548,7 @@ fn browsing_view(u: Ui) -> View {
         .flex_1()
         .h_full()
         .flex_col()
+        .relative()
         .px(px(24.0))
         .pt(px(20.0))
         .pb(px(10.0))
@@ -557,6 +558,94 @@ fn browsing_view(u: Ui) -> View {
         .child(active_filters_bar(u.clone()))
         .child(results_region(u.clone()))
         .child(when(move || !u.selected_ids.get().is_empty(), move || selection_bar(u)))
+        .child(when(
+            move || u.sort_menu_open.get(),
+            move || {
+                view()
+                    .absolute()
+                    .inset_0()
+                    .z_index(60)
+                    .bg(rgba(0x00000000))
+                    .on_press(move || u.sort_menu_open.set(false))
+            },
+        ))
+        .child(when(
+            move || u.sort_menu_open.get(),
+            move || sort_dropdown_panel(u),
+        ))
+}
+
+fn sort_option_row(
+    label: &'static str,
+    is_active: impl Fn() -> bool + 'static,
+    on_click: impl Fn() + 'static,
+    t: Theme,
+) -> View {
+    let is_active = std::rc::Rc::new(is_active);
+    let active_for_bg = is_active.clone();
+    let active_for_fg = is_active.clone();
+    view()
+        .w_full()
+        .h(px(32.0))
+        .px(px(10.0))
+        .rounded(px(7.0))
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .bg(move || if active_for_bg() { t.accent_soft } else { rgba(0x00000000) })
+        .hover(move |s| s.opacity(0.85))
+        .on_press(move || on_click())
+        .child(text(label).text_size(px(12.0)).text_color(move || if active_for_fg() { t.accent } else { t.text }))
+        .child(text(move || if is_active() { "✓" } else { "" }).text_size(px(12.0)).font_weight(FontWeight(700)).text_color(t.accent))
+}
+
+fn sort_dropdown_panel(u: Ui) -> View {
+    let t = Theme::of(u.dark.get());
+    let banner_on = match u.view.get() {
+        PageView::Category(ref c) => {
+            let rules = u.rules.get();
+            let matching: Vec<_> = rules.iter().filter(|r| r.cat == *c).collect();
+            !matching.is_empty() && !matching.iter().any(|r| r.enabled)
+        }
+        _ => false,
+    };
+    let has_back_btn = matches!(u.view.get(), PageView::Source(_) | PageView::CollectionDetail(_));
+    let top_px = 118.0 + if banner_on { 63.0 } else { 0.0 } + if has_back_btn { 34.0 } else { 0.0 };
+
+    let mut panel = view()
+        .absolute()
+        .top(px(top_px))
+        .right(px(172.0))
+        .z_index(70)
+        .w(px(236.0))
+        .flex_col()
+        .rounded(px(12.0))
+        .bg(t.bg_elev)
+        .border_1()
+        .border_color(t.border_strong)
+        .p(px(6.0))
+        .on_press(move || {});
+
+    panel = panel
+        .child(text("排序字段").text_size(px(10.5)).text_color(t.muted).px(px(10.0)).pt(px(4.0)).pb(px(4.0)));
+
+    for key in [crate::model::SortKey::DateAdded, crate::model::SortKey::Modified, crate::model::SortKey::Name, crate::model::SortKey::Size, crate::model::SortKey::Rating] {
+        panel = panel.child(sort_option_row(
+            key.short_label(),
+            move || u.sort.get().key == key,
+            move || u.set_sort_field(key),
+            t,
+        ));
+    }
+
+    panel = panel
+        .child(view().h(px(1.0)).bg(t.border).my(px(6.0)).mx(px(4.0)))
+        .child(text("排序方向").text_size(px(10.5)).text_color(t.muted).px(px(10.0)).pb(px(4.0)))
+        .child(sort_option_row("↑ 正序（升序）", move || u.sort.get().asc, move || u.set_sort_dir(true), t))
+        .child(sort_option_row("↓ 倒序（降序）", move || !u.sort.get().asc, move || u.set_sort_dir(false), t))
+        .child(text("按当前分类独立记忆").text_size(px(10.0)).text_color(t.muted).px(px(10.0)).pt(px(6.0)).pb(px(4.0)));
+
+    panel
 }
 
 fn quick_formats(u: &Ui) -> Vec<String> {
@@ -671,6 +760,7 @@ fn toolbar(u: Ui) -> View {
                 .on_press(move || {
                     let open = !u_f.filter_drawer.get();
                     u_f.filter_drawer.set(open);
+                    u_f.sort_menu_open.set(false);
                     if open { u_f.task_drawer.set(false); }
                 })
                 .child(text(move || {
@@ -701,13 +791,18 @@ fn toolbar(u: Ui) -> View {
             .text_size(px(11.5)),
         )
         .child(btn_sm(
-            move || format!("↕ {}", u_sort.sort.get().label()),
+            move || format!("↕ {} ▾", u_sort.sort.get().label()),
             t.panel2,
             t.text2,
             {
                 let u = u_sort.clone();
                 move || {
-                    u.cycle_sort();
+                    let next = !u.sort_menu_open.get();
+                    u.sort_menu_open.set(next);
+                    if next {
+                        u.filter_drawer.set(false);
+                        u.task_drawer.set(false);
+                    }
                 }
             },
         ))

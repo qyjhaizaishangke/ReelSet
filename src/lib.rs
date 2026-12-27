@@ -306,26 +306,80 @@ mod tests {
 
     #[test]
     fn sort_preference_persists_per_category_across_reopen() {
+        use crate::model::SortSpec;
         use crate::ui_state::{load_saved_sort, sort_pref_key};
         let dir = temp_dir("sort-pref");
         let path = dir.join("sort.db");
         let cat_img = PageView::Category("image".into());
         let cat_vid = PageView::Category("video".into());
         assert_ne!(sort_pref_key(&cat_img), sort_pref_key(&cat_vid));
+        let spec_name_asc = SortSpec { key: SortKey::Name, asc: true };
+        let spec_size_desc = SortSpec { key: SortKey::Size, asc: false };
         {
             let db = Db::open(path.clone());
-            assert_eq!(load_saved_sort(&db, &cat_img), SortKey::DateAdded);
-            db.set_setting(&sort_pref_key(&cat_img), SortKey::Name.code());
-            db.set_setting(&sort_pref_key(&cat_vid), SortKey::Size.code());
-            assert_eq!(load_saved_sort(&db, &PageView::All), SortKey::DateAdded);
+            assert_eq!(load_saved_sort(&db, &cat_img), SortSpec::new(SortKey::DateAdded));
+            db.set_setting(&sort_pref_key(&cat_img), &spec_name_asc.code());
+            db.set_setting(&sort_pref_key(&cat_vid), &spec_size_desc.code());
+            assert_eq!(load_saved_sort(&db, &PageView::All), SortSpec::new(SortKey::DateAdded));
         }
-        // 重新打开数据库模拟重启软件
+        // 重新打开数据库模拟重启软件（字段与方向都恢复）
         {
             let db2 = Db::open(path.clone());
-            assert_eq!(load_saved_sort(&db2, &cat_img), SortKey::Name);
-            assert_eq!(load_saved_sort(&db2, &cat_vid), SortKey::Size);
-            assert_eq!(load_saved_sort(&db2, &PageView::All), SortKey::DateAdded);
+            assert_eq!(load_saved_sort(&db2, &cat_img), spec_name_asc);
+            assert_eq!(load_saved_sort(&db2, &cat_vid), spec_size_desc);
+            assert_eq!(load_saved_sort(&db2, &PageView::All), SortSpec::new(SortKey::DateAdded));
         }
+        // 兼容旧版只存字段名的格式
+        assert_eq!(SortSpec::from_code("name"), Some(SortSpec { key: SortKey::Name, asc: true }));
+        assert_eq!(SortSpec::from_code("date_added"), Some(SortSpec { key: SortKey::DateAdded, asc: false }));
+        assert_eq!(SortSpec::from_code("modified:desc"), Some(SortSpec { key: SortKey::Modified, asc: false }));
+        assert_eq!(SortSpec::from_code("modified:asc"), Some(SortSpec { key: SortKey::Modified, asc: true }));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sort_direction_and_modified_sql_ordering_work() {
+        use crate::model::SortSpec;
+        let dir = temp_dir("sort-dir");
+        let path = dir.join("test.db");
+        let db = Db::open(path.clone());
+        let sid = db.add_source("测试", r"D:\排序测试", true, false).unwrap();
+        let conn = open_conn(&path).unwrap();
+        // (文件名, 大小, mtime, 评分)
+        let rows = [
+            ("b_中.txt", 30, 2000, 1),
+            ("a_小.txt", 10, 1000, 5),
+            ("c_大.txt", 50, 3000, 3),
+            ("d_最新.txt", 20, 4000, 2),
+        ];
+        for (idx, (name, size, mtime, rating)) in rows.iter().enumerate() {
+            conn.execute(
+                "INSERT INTO items(source_id,path,file_name,name,ext,category,size,mtime,rating,offline,last_seen) VALUES (?1,?2,?3,?4,'TXT','doc',?5,?6,?7,0,1)",
+                params![sid, format!(r"D:\排序测试\{}", name), name, format!("n{idx}"), size, mtime, rating],
+            ).unwrap();
+        }
+        drop(conn);
+
+        let names = |spec: SortSpec| -> Vec<String> {
+            db.query_items_page(&PageView::All, "", &FilterState::default(), spec, 0, 100).into_iter().map(|i| i.file_name).collect()
+        };
+        let modified_desc = names(SortSpec { key: SortKey::Modified, asc: false });
+        assert_eq!(modified_desc, vec!["d_最新.txt", "c_大.txt", "b_中.txt", "a_小.txt"]);
+        let modified_asc = names(SortSpec { key: SortKey::Modified, asc: true });
+        assert_eq!(modified_asc, vec!["a_小.txt", "b_中.txt", "c_大.txt", "d_最新.txt"]);
+        assert_eq!(names(SortSpec { key: SortKey::Name, asc: true })[0], "a_小.txt");
+        assert_eq!(names(SortSpec { key: SortKey::Name, asc: false })[0], "d_最新.txt");
+        assert_eq!(names(SortSpec { key: SortKey::Size, asc: true })[0], "a_小.txt");
+        assert_eq!(names(SortSpec { key: SortKey::Size, asc: false })[0], "c_大.txt");
+        assert_eq!(names(SortSpec { key: SortKey::Rating, asc: true })[0], "b_中.txt");
+
+        // 分页与方向组合不重复、不漏项
+        let page1 = db.query_items_page(&PageView::All, "", &FilterState::default(), SortSpec { key: SortKey::Modified, asc: false }, 0, 2);
+        let page2 = db.query_items_page(&PageView::All, "", &FilterState::default(), SortSpec { key: SortKey::Modified, asc: false }, 2, 2);
+        assert_eq!(page1[0].file_name, "d_最新.txt");
+        assert_eq!(page2[0].file_name, "b_中.txt");
+        assert_eq!(page2[1].file_name, "a_小.txt");
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 

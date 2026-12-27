@@ -226,6 +226,7 @@ impl SettingsTab {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SortKey {
     DateAdded,
+    Modified,
     Name,
     Size,
     Rating,
@@ -235,23 +236,32 @@ impl SortKey {
     pub fn label(self) -> &'static str {
         match self {
             SortKey::DateAdded => "按添加时间",
+            SortKey::Modified => "按修改时间",
             SortKey::Name => "按文件名",
             SortKey::Size => "按文件大小",
             SortKey::Rating => "按评分",
         }
     }
-    pub fn next(self) -> Self {
+
+    pub fn short_label(self) -> &'static str {
         match self {
-            SortKey::DateAdded => SortKey::Name,
-            SortKey::Name => SortKey::Size,
-            SortKey::Size => SortKey::Rating,
-            SortKey::Rating => SortKey::DateAdded,
+            SortKey::DateAdded => "添加时间",
+            SortKey::Modified => "文件修改时间",
+            SortKey::Name => "文件名",
+            SortKey::Size => "文件大小",
+            SortKey::Rating => "个人评分",
         }
+    }
+
+    /// 各排序字段的自然默认方向：文件名默认 A→Z 正序，其余默认最新/最大优先。
+    pub fn default_asc(self) -> bool {
+        matches!(self, SortKey::Name)
     }
 
     pub fn code(self) -> &'static str {
         match self {
             SortKey::DateAdded => "date_added",
+            SortKey::Modified => "modified",
             SortKey::Name => "name",
             SortKey::Size => "size",
             SortKey::Rating => "rating",
@@ -261,11 +271,51 @@ impl SortKey {
     pub fn from_code(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
             "date_added" | "dateadded" | "added_at" => Some(SortKey::DateAdded),
+            "modified" | "mtime" | "modified_at" => Some(SortKey::Modified),
             "name" | "file_name" => Some(SortKey::Name),
             "size" => Some(SortKey::Size),
             "rating" => Some(SortKey::Rating),
             _ => None,
         }
+    }
+}
+
+/// 排序字段 + 正序/倒序方向；持久化编码如 `"name:asc"`、`"modified:desc"`。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SortSpec {
+    pub key: SortKey,
+    pub asc: bool,
+}
+
+impl SortSpec {
+    pub fn new(key: SortKey) -> Self {
+        Self { key, asc: key.default_asc() }
+    }
+
+    pub fn label(self) -> String {
+        format!("{} {}", self.key.label(), if self.asc { "↑" } else { "↓" })
+    }
+
+    pub fn code(self) -> String {
+        format!("{}:{}", self.key.code(), if self.asc { "asc" } else { "desc" })
+    }
+
+    /// 同时兼容旧版只存 `"name"` / `"size"` 等字段名的设置值。
+    pub fn from_code(s: &str) -> Option<Self> {
+        let mut parts = s.trim().split(':');
+        let key = SortKey::from_code(parts.next()?)?;
+        let asc = match parts.next().map(|p| p.trim().to_ascii_lowercase()) {
+            Some(d) if d == "asc" || d == "true" || d == "1" => true,
+            Some(d) if d == "desc" || d == "false" || d == "0" => false,
+            _ => key.default_asc(),
+        };
+        Some(Self { key, asc })
+    }
+}
+
+impl From<SortKey> for SortSpec {
+    fn from(key: SortKey) -> Self {
+        Self::new(key)
     }
 }
 

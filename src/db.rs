@@ -6,7 +6,7 @@ use std::time::Duration;
 use rusqlite::{Connection, params, params_from_iter};
 
 use crate::model::{
-    Collection, FilterState, MediaItem, RULE_SEEDS, RuleConfig, SortKey, SourceDir, PageView,
+    Collection, FilterState, MediaItem, RULE_SEEDS, RuleConfig, SortKey, SortSpec, SourceDir, PageView,
     matches_query,
 };
 
@@ -91,6 +91,7 @@ CREATE INDEX IF NOT EXISTS idx_items_category ON items(category);
 CREATE INDEX IF NOT EXISTS idx_items_source ON items(source_id);
 CREATE INDEX IF NOT EXISTS idx_items_fav ON items(favorite);
 CREATE INDEX IF NOT EXISTS idx_items_size ON items(size);
+CREATE INDEX IF NOT EXISTS idx_items_mtime ON items(mtime);
 CREATE TABLE IF NOT EXISTS tags (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE
@@ -354,16 +355,17 @@ impl Db {
         self.query_items_page(&PageView::Recent, "", &FilterState::default(), SortKey::DateAdded, 0, limit)
     }
 
-    pub fn query_items(&self, view: &PageView, search: &str, filter: &FilterState, sort: SortKey) -> Vec<MediaItem> {
-        self.query_filtered_stream(view, search, filter, sort, 0, None)
+    pub fn query_items(&self, view: &PageView, search: &str, filter: &FilterState, sort: impl Into<SortSpec>) -> Vec<MediaItem> {
+        self.query_filtered_stream(view, search, filter, sort.into(), 0, None)
     }
 
     /// 分页查询：无关键词时走 SQL LIMIT/OFFSET；有关键词时流式遍历游标并在 Rust 精确过滤后切片，
     /// 内存占用始终不超过 limit 条。
-    pub fn query_items_page(&self, view: &PageView, search: &str, filter: &FilterState, sort: SortKey, offset: usize, limit: usize) -> Vec<MediaItem> {
+    pub fn query_items_page(&self, view: &PageView, search: &str, filter: &FilterState, sort: impl Into<SortSpec>, offset: usize, limit: usize) -> Vec<MediaItem> {
         if limit == 0 {
             return Vec::new();
         }
+        let sort = sort.into();
         if search.trim().is_empty() {
             let (where_sql, p) = filter_sql(view, filter);
             let order = order_sql(sort);
@@ -389,10 +391,10 @@ impl Db {
             let conn = self.conn.borrow();
             return conn.query_row(&sql, params_from_iter(p.iter().map(|b| &**b)), |r| r.get::<_, i64>(0)).unwrap_or(0).max(0) as usize;
         }
-        self.query_filtered_stream(view, search, filter, SortKey::DateAdded, 0, None).len()
+        self.query_filtered_stream(view, search, filter, SortSpec::new(SortKey::DateAdded), 0, None).len()
     }
 
-    fn query_filtered_stream(&self, view: &PageView, search: &str, filter: &FilterState, sort: SortKey, mut offset: usize, limit: Option<usize>) -> Vec<MediaItem> {
+    fn query_filtered_stream(&self, view: &PageView, search: &str, filter: &FilterState, sort: SortSpec, mut offset: usize, limit: Option<usize>) -> Vec<MediaItem> {
         let (where_sql, p) = filter_sql(view, filter);
         let order = order_sql(sort);
         let sql = format!("SELECT {ITEM_COLS}, {TAGS_SELECT} FROM items i {where_sql} ORDER BY {order}");
@@ -616,11 +618,14 @@ fn filter_sql(view: &PageView, filter: &FilterState) -> (String, Vec<Box<dyn rus
     (sql, p)
 }
 
-fn order_sql(sort: SortKey) -> &'static str {
-    match sort {
-        SortKey::DateAdded => "i.added_at DESC, i.id DESC",
-        SortKey::Name => "i.file_name COLLATE NOCASE ASC, i.id ASC",
-        SortKey::Size => "i.size DESC, i.id DESC",
-        SortKey::Rating => "i.rating DESC, i.id DESC",
-    }
+fn order_sql(sort: SortSpec) -> String {
+    let col = match sort.key {
+        SortKey::DateAdded => "i.added_at",
+        SortKey::Modified => "i.mtime",
+        SortKey::Name => "i.file_name COLLATE NOCASE",
+        SortKey::Size => "i.size",
+        SortKey::Rating => "i.rating",
+    };
+    let dir = if sort.asc { "ASC" } else { "DESC" };
+    format!("{col} {dir}, i.id {dir}")
 }

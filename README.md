@@ -16,36 +16,41 @@
 
 ReelSet (映集) is a fast, native desktop asset manager for creatives who keep images, audio, video, fonts, and project files scattered across drives. It is built **entirely in Rust on top of NSH (Native Shell) 0.11** — on Windows it renders directly with **Win32 + Direct2D / DirectWrite**, with **no Electron, no WebView2, and no JavaScript runtime**.
 
-**Core philosophy: index, never touch your originals.** ReelSet only scans folders you explicitly add. It never moves, renames, or deletes files on disk, never modifies embedded metadata, and never auto-extracts archives. Tags, ratings, color labels, and collections live in a local **SQLite (WAL + FTS5)** database.
+**Core philosophy: index, never touch your originals.** ReelSet only scans folders you explicitly add. It never moves, renames, or deletes files on disk, never modifies embedded metadata, and never auto-extracts archives. Tags, ratings, color labels, and collections live in a local **SQLite (WAL mode)** database.
 
 ![ReelSet Home Overview](assets/screenshots/overview.png)
 
 ### Highlights
 
-- **9 built-in media categories**
+- **9 independent media & file categories**
   - **Enabled by default:** Images (JPG, PNG, WebP, SVG, GIF, RAW, …), Audio (MP3, FLAC, WAV, OGG, …), Video (MP4, MKV, MOV, WebM, …), and Fonts (TTF, OTF, WOFF2).
-  - **Opt-in on demand:** Design source files (PSD, AI, Sketch, Fig, XCF), 3D models (GLB, glTF, FBX, OBJ, STL), Documents & e-books (PDF, EPUB, CBZ, TXT, Markdown, DOC, DOCX — with built-in text preview for TXT, Markdown and Word), Subtitles & lyrics (SRT, ASS, SSA, VTT, LRC), and Archives (ZIP, 7Z, RAR, TAR, GZ — indexed only, never auto-extracted). Each category has its own toggle and scanning status banner.
-- **Real, resilient folder scanning**
-  - Two-pass background scanning on worker threads: first counts matching files to report a real progress percentage, then writes to SQLite in transactions (batches of 300).
-  - Pause, resume, and cancel from the Task Center.
-  - **Real-time Windows file watching**: built-in `ReadDirectoryChangesW` background watchers monitor your source directories for additions, renames, modifications, and deletions — the index and UI update automatically within ~1 second without manual rescan. Deleted files are **removed from the index directly** (along with tag/collection links); they are never kept as stale "offline / source unknown" entries. If an entire source root becomes unreachable (e.g. an unplugged USB drive), existing entries are safely kept to protect your tags until the drive returns.
-  - **Force full re-index on Rescan**: clicking *Rescan* (or *Rescan all directories*) reconciles with the real disk contents — upserting current files while preserving tags, ratings, favorites, and color labels, and purging index rows (plus orphaned tags) for files that no longer exist on disk.
-  - Global and per-directory glob exclusion rules (e.g. `*.tmp`, `Exports`), plus custom file-extension-to-category mappings.
-- **Three-pane desktop workspace**
+  - **Opt-in on demand:** Design source files (PSD, AI, Sketch, Fig, XCF), 3D models (GLB, glTF, FBX, OBJ, STL), Documents & e-books (PDF, EPUB, TXT, Markdown, DOC, DOCX, CBZ, …), Subtitles (SRT, ASS, SSA, VTT, LRC), and Archives (ZIP, 7Z, RAR, TAR, GZ — only the archive file's own metadata is indexed, never auto-extracted). Subtitles and Archives each have their own toggle, settings card, and sidebar entry. Disabling a category's rule shows a banner on its page with a one-click button to re-enable scanning.
+  - Map extra file extensions to any built-in category in Settings (*custom extension mapping*).
+- **Resilient folder scanning & live file watching**
+  - Two-pass background scanning on worker threads: first counts matching files to report a real progress percentage, then writes to SQLite in transactions (batches of 300). Supports global and per-source glob exclusions (hidden dot-files, lock files, and symlinked directories are skipped).
+  - Pause, resume, and cancel tasks from the Task Center, with session task history.
+  - **Real-time Windows file watching**: `ReadDirectoryChangesW` watchers monitor enabled source folders for additions, renames, modifications, and deletions. Deleted files are **removed directly from the index** (along with tag/collection links) and lists and counters refresh automatically. If an entire source root becomes unreachable (e.g. an unplugged USB drive), existing entries are kept to protect your tags, the source is marked offline, and syncing resumes once the drive returns.
+  - **Force full re-index on Rescan**: *Rescan* reconciles with real disk contents — upserting current files while preserving tags, ratings, favorites, and color labels, and purging index rows (plus orphaned tags) for files that no longer exist on disk.
+- **Three-pane desktop workspace & infinite scroll**
   - Custom 44px title bar with system window dragging, double-click to maximize, custom window controls with Windows 11 Snap Layouts support, and live scan progress on the toolbar button.
-  - Category & source-directory sidebar with live counters, offline indicators, and smart views (Favorites, Recent, Collections, Duplicates, Offline).
-  - Multi-column virtualized grid (`list().columns(n)`) and list view with adjustable thumbnail size, sorting, and quick format chips.
+  - Sidebar with Overview, All Media, the 9 category entries, smart views (Recent, Favorites, Collections, Duplicates), and source folders (showing an offline badge when a source root is unreachable), each with live counters.
+  - Multi-column virtualized grid (`list().columns(n)`) and list view with adjustable thumbnail size and quick format chips. Pages load 1000 items at a time and **prefetch the next page automatically** before you reach the bottom for seamless continuous scrolling.
+- **Sort dropdown with per-category memory**
+  - Custom styled sort dropdown with 5 fields (Date added, **File modified time**, File name, File size, Rating) and direction toggle (**Ascending / Descending**); the toolbar button shows the current field and direction arrow.
+  - Each category and view remembers its own sort field and direction across app restarts, independently of other categories.
 - **Rich organization & search**
-  - Detail inspector: 1–5 star ratings, favorites, tags, 5-color labels, file metadata, and instant updates on cards without full-grid redraws.
-  - Multi-select batch bar (batch favorite, tag, add to collection), cross-directory **collections** (references only, no file copies).
-  - `Ctrl+K` command palette with query syntax (`type:video`, `ext:raw`, `tag:...`, `fav:true`) plus an advanced filter drawer (format, rating, source, favorites, offline state).
-- **Native media preview**
+  - Detail inspector: Preview/Play, Favorite, **Reveal in Explorer**, and **Open with default app** buttons all visible on the first screen, plus 1–5 star ratings, tags, 5-color labels, and file metadata.
+  - Multi-select batch bar (favorite selected, batch tag, add to collection, clear selection), cross-directory manual **collections** (references only, no file copies).
+  - `Ctrl+K` command palette and in-area search box supporting `type:video`, `ext:raw`, `tag:...`, `fav:true`, and `rating:4`, plus an advanced filter drawer (format, minimum rating, source folder, favorites-only toggle).
+- **Native media & text preview**
+  - **Double-click any media card to open preview**, and **click the empty backdrop around the preview to close it** (clicking inside a preview card never closes it). `Esc` closes and `←` / `→` steps through items.
   - Fullscreen image viewer with smooth zoom transitions.
-  - Embedded video playback via **Windows Media Foundation** (custom control overlay, play/pause, progress, mute toggle; `Space` to play/pause, `←` / `→` to switch items).
-  - Audio audition (WAV / MP3) via **IMFSourceReader + XAudio2**, which handles both English and Chinese file paths reliably.
-  - Font preview sheet and format-specific cards for non-previewable source files.
-- **Exact duplicate detection**: groups files by size, then compares full contents using a streaming **SHA-256** implementation (pure Rust, zero extra crates). Reveals duplicates in File Explorer; **never auto-deletes anything**.
-- **Desktop integration & themes**: native Windows folder picker (`IFileOpenDialog`), drag-and-drop folders or files straight into the window to import and scan, reveal in Explorer, open with default app, system tray icon & menu with optional close-to-tray, JSON metadata export, dark/light themes with smooth native transitions, and `Esc` to dismiss overlays.
+  - Embedded video playback via **Windows Media Foundation** (custom controls: play/pause, progress bar, mute toggle; `Space` to play/pause).
+  - Audio audition via **SourceReader + XAudio2**, handling both English and Chinese file paths reliably.
+  - **Built-in text reader (TXT / MD / DOCX / DOC)**: auto-detects UTF-8 (with BOM), UTF-16, and GBK encodings and shows the encoding label; renders Markdown (headings, bold/italic, inline code, lists/tasks, quotes, code blocks) with a rendered/raw toggle; extracts headings and paragraphs from `.docx` (XML entities decoded) and rough readable text from legacy `.doc` (clearly labeled as rough extraction). Supports `A-`/`A+` font scaling, mouse text selection & copy, and caps reading/rendering (8 MB / 1200 blocks) to stay fast.
+  - Other formats (RAW, PDF, design sources, etc.) show a format info card with one-click *Open with default app*.
+- **Exact duplicate detection**: groups files by size, then compares full contents using a streaming **SHA-256** implementation (pure Rust, zero extra crates). Shows hash prefixes and file paths with *Reveal in Explorer* and *Ignore this group for this session* — **never auto-deletes anything**.
+- **Desktop integration & themes**: native Windows folder picker (`IFileOpenDialog`), drag-and-drop folders straight into the window to import and scan, system tray icon & menu with optional close-to-tray, JSON metadata export (saved to the data directory), dark/light themes with smooth native transitions, and layered `Esc` dismissal for overlays.
 - **Clean first-run experience**: the library starts completely empty — add only the folders you actually want managed. ReelSet never creates sample folders or adds test sources on your disk.
 
 ---
@@ -59,7 +64,7 @@ You can either download a prebuilt package from **GitHub Releases** or build it 
 1. Go to the **[Releases](https://github.com/qyjhaizaishangke/ReelSet/releases)** page.
 2. Download the latest Windows release asset for `x64`:
    - **`ReelSet-Setup-x.x.x-x64.exe`** — the **Inno Setup installer** (recommended). Installs per-user to `%LOCALAPPDATA%\Programs\ReelSet` **without administrator rights**, creates Start Menu shortcuts, supports optional desktop icons, in-place upgrades (automatically closing a running ReelSet during install), and clean uninstall from Windows *Settings → Apps*; or
-   - a **portable archive** (`ReelSet-x.x.x-windows-x64.zip` — extract and run `ReelSet.exe` directly).
+   - **`ReelSet-Portable-x.x.x-x64.zip`** — a **portable archive**: extract it, open the `ReelSet` folder, and double-click `ReelSet.exe` (a short usage note is included). The index database is still stored in `%APPDATA%\ReelSet\`; delete the extracted folder to uninstall.
 3. Launch **ReelSet**. No Python, Node.js, browser runtime, or Rust toolchain is required on your machine.
    - *Note:* if a release is distributed without a paid code-signing certificate, Windows SmartScreen may show a blue prompt on first run — click **More info → Run anyway** (or use the portable build).
 4. Click **Add directory** (or drag a folder into the window) to start indexing your media.
@@ -116,18 +121,20 @@ Because the binary is pure Rust native code with bundled SQLite and an embedded 
    powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1 -SkipBuild
    ```
 
-The resulting installer is written to **`dist/ReelSet-Setup-<version>-x64.exe`** (around **11 MB**). It includes:
+The resulting installer is written to **`dist/ReelSet-Setup-<version>-x64.exe`** (around **9.7 MB**). It includes:
 
 - English and Simplified Chinese wizard pages (the Simplified Chinese language file is bundled in `installer/ChineseSimplified.isl`, so CI builds work too).
 - Custom ReelSet icon on the setup wizard, installed app, Start Menu shortcut, optional desktop shortcut, and uninstaller entry.
 - Per-user installation (`PrivilegesRequired=lowest`, no UAC prompt) with license page, post-install *Launch ReelSet* option, silent upgrade support (`CloseApplications=yes`), and automatic `unins000.exe` uninstaller.
+
+To also create a **portable zip** for Releases, place the release executable inside a top-level `ReelSet/` folder in a `.zip` archive and name it `ReelSet.exe` (archive named `dist/ReelSet-Portable-<version>-x64.zip`) — no extra DLLs or runtimes are needed.
 
 > Alternative official NSH flow: `nsh package --target windows --offline` also supports pure Rust apps (`"root"` in `nsh.json`) and writes its own Inno Setup script and `-setup.exe` into `.nsh/out/` when Inno Setup 6 is installed.
 
 #### Run tests
 
 ```powershell
-# Unit + end-to-end integration tests (real disk scanning, SQLite persistence, SHA-256)
+# Unit + integration tests (real disk scanning, SQLite persistence, SHA-256, sort persistence, text previews)
 cargo test --offline --lib
 ```
 
@@ -138,23 +145,25 @@ build.rs              Embeds assets/icon.ico and VERSIONINFO into the Windows .e
 nsh.json              NSH project metadata & icon configuration
 src/
   main.rs             Windows GUI-subsystem entry point
-  lib.rs              Root App component, shortcuts, tray, drag-drop import, overlays
-  model.rs            Media categories, scan rules, views, and query parser
-  db.rs               SQLite persistence (sources, items, tags, collections, settings)
-  scanner.rs          Two-pass directory walker, exclusions, SHA-256, sample generator
-  ui_state.rs         Signal-based state container and application actions
+  lib.rs              Root App component, shortcuts, tray, folder drag-drop import, overlays, tests
+  model.rs            9 category seeds, SortSpec sort encoding, FilterState, and query syntax parser
+  db.rs               SQLite WAL persistence, parameterized filters, page/cursor queries, tags & settings
+  scanner.rs          Two-pass scanner, glob exclusions, streaming SHA-256, reconcile & fast index removal
+  watcher.rs          Windows ReadDirectoryChangesW live watchers with dual-channel debounced sync
+  text_preview.rs     Text preview engine: encoding decode, Markdown parser, DOCX XML extract, DOC fallback
+  ui_state.rs         Signal-based state container, infinite-scroll paging, per-category sort memory
   theme.rs            Dark / light color tokens matching design/css/styles.css
   widgets.rs          Rounded buttons, chips, toggle switches, inputs, modal/drawer frames
   shell.rs            Custom title bar content and left navigation sidebar
-  views_browse.rs     Overview, browsing, virtual grid/list, collections, duplicates
-  views_settings.rs   Five settings tabs (sources, rules, appearance, cache, privacy)
-  panels.rs           Inspector, fullscreen preview, command palette, drawers, modals, toasts
+  views_browse.rs     Overview, browsing, sort dropdown panel, virtual grid/list, collections, duplicates
+  views_settings.rs   Five settings tabs (sources, rules, appearance, performance stats, privacy/export)
+  panels.rs           Inspector, media & text preview stages, command palette, drawers, modals, toasts
 assets/               App icons (.svg / .ico / .png) and README screenshots
 tests/fixtures/       Small video fixture used only by `cargo test` (excluded from release builds)
 installer/            Inno Setup 6 script (ReelSet.iss) + bundled Simplified Chinese language file
 scripts/              build-installer.ps1 one-click release + installer build script
-design/               High-fidelity interactive HTML prototype & design system reference
-feature/              Product requirements (PRD), media type matrix, and data architecture docs
+design/               HTML interactive prototype & visual design system reference
+feature/              Current feature docs (PRD, HTML feature guide, type rules, data & architecture)
 ```
 
 ---

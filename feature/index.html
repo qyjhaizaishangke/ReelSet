@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>映集 ReelSet · 功能设计说明书</title>
+  <title>映集 ReelSet · 功能说明书</title>
   <link rel="stylesheet" href="../design/css/styles.css" />
   <style>
     .feature-layout { display: grid; grid-template-columns: 214px minmax(0, 1fr); gap: 34px; align-items: start; }
@@ -26,23 +26,23 @@
         <div class="brand-mark">
           <svg class="icon" viewBox="0 0 24 24" style="fill:none"><rect x="3" y="3" width="12" height="12" rx="3" fill="currentColor" opacity=".28" stroke="none"/><rect x="7" y="7" width="12" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 11.5l4 2-4 2v-4z" fill="currentColor" stroke="none"/></svg>
         </div>
-        <div><strong>映集 ReelSet</strong><span style="color:var(--muted);margin-left:8px;font-size:12px">功能设计说明书 · V1.0</span></div>
+        <div><strong>映集 ReelSet</strong><span style="color:var(--muted);margin-left:8px;font-size:12px">功能说明书 · 当前实现版</span></div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <a class="btn btn-primary btn-sm" href="../design/index.html">打开交互原型</a>
+        <a class="btn btn-primary btn-sm" href="../design/index.html">查看视觉交互原型</a>
         <a class="btn btn-subtle btn-sm" href="../design/design-system.html">视觉与页面规范</a>
         <button class="icon-btn" id="docThemeBtn" title="切换深浅主题">◐</button>
       </div>
     </div>
 
     <section class="doc-hero">
-      <div class="eyebrow" style="color:#ff9b7f">PRODUCT REQUIREMENTS · REELSET</div>
+      <div class="eyebrow" style="color:#ff9b7f">PRODUCT SPECIFICATION · REELSET</div>
       <h1>映集 · 让每份素材各归其位。</h1>
-      <p>用户在设置中添加文件目录，映集读取目录内需要管理的媒体文件，按大类自动分区展示。图片、音频、视频为核心三类，额外补充字体、设计源文件、3D 模型、文档与电子书、字幕与素材包。全程本地索引，默认只读不改原文件。</p>
+      <p>在设置中添加文件夹后，映集读取目录内你需要的媒体与文档文件，按 9 个大类自动分区展示。基于纯 Rust + NSH 原生绘制，内置 SQLite 本地索引与实时文件监听，只读管理、绝不改动原文件。</p>
       <div style="display:flex;gap:10px;margin-top:24px;flex-wrap:wrap">
-        <a class="btn btn-primary" href="../design/index.html">体验高保真交互设计稿</a>
-        <a class="btn" style="background:rgba(255,255,255,.1);color:#fff" href="product-requirements.md" target="_blank">完整 PRD（Markdown）</a>
-        <a class="btn" style="background:rgba(255,255,255,.1);color:#fff" href="media-types.md" target="_blank">文件类型清单</a>
+        <a class="btn btn-primary" href="product-requirements.md" target="_blank">完整功能 PRD（Markdown）</a>
+        <a class="btn" style="background:rgba(255,255,255,.1);color:#fff" href="media-types.md" target="_blank">文件类型与归类规则</a>
+        <a class="btn" style="background:rgba(255,255,255,.1);color:#fff" href="ux-architecture-data.md" target="_blank">架构与数据库说明</a>
       </div>
     </section>
 
@@ -51,115 +51,112 @@
         <span class="toc-label">目录导航</span>
         <a href="#overview">01 定位与设计原则</a>
         <a href="#types">02 媒体大类与扩展名</a>
-        <a href="#modules">03 核心功能模块 FR</a>
-        <a href="#mapping">04 页面与原型对照</a>
+        <a href="#modules">03 核心功能模块</a>
+        <a href="#mapping">04 页面与区域职责</a>
         <a href="#flows">05 核心业务流程</a>
         <a href="#safety">06 异常与非破坏安全</a>
-        <a href="#nfr">07 性能与技术指标</a>
-        <a href="#roadmap">08 迭代路线与技术建议</a>
-        <a href="#files">09 交付文件清单</a>
+        <a href="#nfr">07 性能与存储指标</a>
+        <a href="#arch">08 技术架构与构建</a>
+        <a href="#files">09 项目文件清单</a>
       </nav>
 
       <div>
         <section class="doc-section" id="overview">
           <h2>01 · 定位与设计原则</h2>
-          <p class="lead">映集是一款桌面端「非导入复制式」本地媒体库。不同于把照片搬进自家图库的软件，映集只记住文件在哪里，并为其建立快速索引、缩略图和组织关系。</p>
+          <p class="lead">映集是一款桌面端「非导入复制式」本地媒体与素材库。它把文件留在原位置，只在本地数据库中保存路径、基础元数据与你的整理信息（标签、评分、收藏、颜色、合集）。</p>
           <div class="spec-grid">
-            <div class="spec-card"><h4>目录由用户指定</h4><p>用户通过设置添加本地文件夹、移动硬盘或 NAS 目录。未经用户添加的路径绝不主动扫描。</p></div>
-            <div class="spec-card"><h4>大类自动归位</h4><p>文件按主格式只归一个大类（侧栏分区清晰互斥），跨类整理通过标签、收藏与合集完成。</p></div>
-            <div class="spec-card"><h4>本地优先隐私</h4><p>扫描、哈希、缩略图、标签与 SQLite 全文检索全部在本地运行，不上传目录清单。</p></div>
-            <div class="spec-card"><h4>非破坏式管理</h4><p>默认只读。加标签/评分只写数据库；移除目录只删索引；清理重复须走待清理清单与回收站。</p></div>
+            <div class="spec-card"><h4>目录由用户指定</h4><p>只扫描用户在设置中添加或拖入窗口的文件夹。首次启动媒体库为空，软件不创建示例目录或测试来源。</p></div>
+            <div class="spec-card"><h4>9 大类清晰互斥</h4><p>文件按扩展名归入唯一大类，字幕与压缩文件各自独立成类；跨类整理通过标签、收藏与合集完成。</p></div>
+            <div class="spec-card"><h4>本地优先隐私</h4><p>扫描、索引、SHA-256 哈希、搜索与预览全部在本机运行，不上传文件路径或内容。</p></div>
+            <div class="spec-card"><h4>非破坏式管理</h4><p>标签与评分只写数据库；移除目录只删索引；重复检测只提供定位与忽略，绝不自动删除文件。</p></div>
           </div>
           <div class="callout safe" style="margin-top:16px">
-            <strong>三类扩展与开关语义：</strong>设置中的分类开关控制「扫描时是否纳入新文件」。关闭某类后，已索引的文件仍可在对应分类页正常查看，页面顶部会出现一条可一键恢复扫描的温和提示条（原型已演示）。
+            <strong>分类开关语义：</strong>设置中的分类开关控制「扫描与实时监听是否纳入新文件」。关闭某类后，已索引条目仍可在分类页正常浏览，页面顶部显示说明提示条并附带「开启此分类扫描」按钮。
           </div>
         </section>
 
         <section class="doc-section" id="types">
-          <h2>02 · 媒体大类与文件类型设计</h2>
-          <p class="lead">除了你提到的图片、音频、视频，补充了字体、设计源文件、3D 模型、文档与电子书、字幕与素材包。压缩包仅做只读信息索引，绝不自动解压。</p>
+          <h2>02 · 媒体大类与文件类型</h2>
+          <p class="lead">共 9 个分类：图片、音频、视频、字体 4 类默认开启扫描；设计源文件、3D 模型、文档与电子书、字幕、压缩文件 5 类按需开启。压缩文件只记录文件本身信息，绝不自动解压。</p>
           <table class="spec-table">
-            <thead><tr><th>大类</th><th>默认扫描策略</th><th>代表扩展名</th><th>专属展示与预览</th></tr></thead>
+            <thead><tr><th>大类（cat）</th><th>默认扫描</th><th>扩展名范围</th><th>内置预览与展示</th></tr></thead>
             <tbody>
-              <tr><td><strong>图片</strong></td><td><span class="badge badge-accent">默认开启</span></td><td class="mono">jpg png webp gif heic avif svg tiff raw cr2 cr3 nef arw dng raf</td><td>4:3 缩略图；RAW 角标；内嵌预览秒开，放大再解码；SVG 沙箱净化</td></tr>
-              <tr><td><strong>音频</strong></td><td><span class="badge badge-accent">默认开启</span></td><td class="mono">mp3 wav flac aac m4a ogg opus wma aiff ape ac3</td><td>专辑封面+波形叠加；无损/码率标签；全屏波形试听</td></tr>
-              <tr><td><strong>视频</strong></td><td><span class="badge badge-accent">默认开启</span></td><td class="mono">mp4 mkv mov avi webm m4v wmv mts m2ts mxf</td><td>时长、4K、编码角标；内嵌播放器与外部播放器兜底</td></tr>
-              <tr><td><strong>字体</strong></td><td><span class="badge badge-accent">默认开启</span> <span class="muted-text" style="display:inline">（可调）</span></td><td class="mono">ttf otf woff woff2 ttc otc</td><td>实时字形卡片「Aa」+ 全屏字体试衣间输入自定义文字</td></tr>
-              <tr><td><strong>设计源文件</strong></td><td><span class="badge badge-muted">按需开启</span></td><td class="mono">psd psb ai eps sketch fig xcf kra</td><td>画板缩略图与图层信息；一键用 PS/AI 打开</td></tr>
-              <tr><td><strong>3D 模型</strong></td><td><span class="badge badge-muted">按需开启</span></td><td class="mono">glb gltf obj fbx stl ply blend usdz</td><td>模型缩略图、面数/贴图信息；后续支持 WebGL 旋转查看</td></tr>
-              <tr><td><strong>文档与电子书</strong></td><td><span class="badge badge-muted">按需开启</span></td><td class="mono">pdf epub mobi azw3 cbz cbr</td><td>封面页缩略图、页数/标题（不含普通办公 Office 文件）</td></tr>
-              <tr><td><strong>字幕与素材包</strong></td><td><span class="badge badge-muted">按需开启</span><br/><span class="muted-text" style="font-size:11px">字幕自动关联默认可用</span></td><td class="mono">srt ass vtt lrc · zip 7z rar</td><td>字幕自动挂到同名音视频；压缩包只读列清单、防路径穿越</td></tr>
+              <tr><td><strong>图片</strong> <span class="mono">image</span></td><td><span class="badge badge-accent">默认开启</span></td><td class="mono">jpg png webp gif bmp svg ico tiff heic avif cr2 cr3 nef arw dng raf…</td><td>常见图像格式内嵌大图与缩放；RAW 等显示信息卡并可外部打开</td></tr>
+              <tr><td><strong>音频</strong> <span class="mono">audio</span></td><td><span class="badge badge-accent">默认开启</span></td><td class="mono">mp3 wav flac aac m4a ogg opus wma aiff ape ac3…</td><td>详情栏试听与音频预览卡（SourceReader + XAudio2）</td></tr>
+              <tr><td><strong>视频</strong> <span class="mono">video</span></td><td><span class="badge badge-accent">默认开启</span></td><td class="mono">mp4 mkv mov avi webm wmv flv mpg mts m2ts vob…</td><td>Media Foundation 内嵌播放，自绘进度条与静音开关</td></tr>
+              <tr><td><strong>字体</strong> <span class="mono">font</span></td><td><span class="badge badge-accent">默认开启</span></td><td class="mono">ttf otf woff woff2 ttc otc</td><td>字样占位卡与文件信息，可用系统默认应用打开</td></tr>
+              <tr><td><strong>设计源文件</strong> <span class="mono">design</span></td><td><span class="badge badge-muted">按需开启</span></td><td class="mono">psd psb ai eps sketch xcf fig xd cdr kra</td><td>格式信息卡展示扩展名、名称、大小与外部打开</td></tr>
+              <tr><td><strong>3D 模型</strong> <span class="mono">model</span></td><td><span class="badge badge-muted">按需开启</span></td><td class="mono">glb gltf obj fbx stl ply dae blend 3ds usd…</td><td>格式信息卡展示与外部打开</td></tr>
+              <tr><td><strong>文档与电子书</strong> <span class="mono">doc</span></td><td><span class="badge badge-muted">按需开启</span></td><td class="mono">pdf epub mobi azw3 cbz cbr djvu txt md markdown doc docx</td><td>TXT / MD / DOCX / DOC 内置文本阅读器；其余信息卡</td></tr>
+              <tr><td><strong>字幕</strong> <span class="mono">subtitle</span></td><td><span class="badge badge-muted">按需开启</span></td><td class="mono">srt ass ssa vtt sub lrc</td><td>独立字幕分类与入口，浏览管理字幕文件</td></tr>
+              <tr><td><strong>压缩文件</strong> <span class="mono">archive</span></td><td><span class="badge badge-muted">按需开启</span></td><td class="mono">zip 7z rar tar gz</td><td>独立压缩文件分类与入口，只索引文件自身元数据不解压</td></tr>
             </tbody>
           </table>
           <div class="spec-card" style="margin-top:14px">
-            <h4>归类优先级与安全识别</h4>
-            <p><strong>用户自定义扩展名映射 → 文件头魔数（Magic Bytes）→ 内置扩展名表 → 忽略并记入报告。</strong><br/>例如把病毒 <span class="mono">.exe</span> 改名成 <span class="mono">.jpg</span>，魔数 <span class="mono">MZ</span> 会识别为可执行程序并拒绝入库；而 <span class="mono">.docx</span> 虽然底层是 ZIP，也不会误判为压缩素材包。SVG 渲染前剥离脚本与事件属性。</p>
-            <div style="margin-top:10px"><a class="btn btn-subtle btn-sm" href="media-types.md" target="_blank">阅读完整《文件类型清单与归类规则》 →</a></div>
+            <h4>归类规则与自定义扩展名</h4>
+            <p>扫描与监听只匹配<strong>当前已开启分类规则</strong>的内置扩展名和自定义扩展名（扩展名不区分大小写，归类不读取文件头魔数）。因此 <span class="mono">.docx</span> 固定归入文档类，不会进压缩文件类。用户可在设置中把任意合法扩展名（1–12 位字母数字）指定归入某个内置大类，或移除自定义映射。</p>
+            <div style="margin-top:10px"><a class="btn btn-subtle btn-sm" href="media-types.md" target="_blank">阅读完整《文件类型与归类规则》 →</a></div>
           </div>
         </section>
 
         <section class="doc-section" id="modules">
-          <h2>03 · 核心功能模块（FR-01 ~ FR-12）</h2>
-          <p class="lead"><span class="badge badge-accent">P0</span> 首版闭环必备 &nbsp; <span class="badge badge-success">P1</span> 正式版专业增强 &nbsp; <span class="badge badge-muted">P2</span> 后续高阶迭代</p>
+          <h2>03 · 核心功能模块</h2>
 
-          <div class="fr-card"><div class="fr-card-head"><h4>FR-01 媒体目录管理</h4><span class="badge badge-accent">P0</span></div>
-            <p>添加/移除本地与网络目录、自定义显示别名、包含子目录与实时监控开关、目录专属排除通配符、在线/离线状态、立即扫描与上次扫描时间。</p>
-            <ul><li>移除目录只删除数据库索引，磁盘文件完全不变。</li><li>移动硬盘重插盘符变化（E: → F:）可通过卷序列号识别为同一来源（P1）。</li><li>防止符号链接环与重复添加重叠目录。</li></ul></div>
+          <div class="fr-card"><div class="fr-card-head"><h4>目录管理与排除规则</h4><span class="badge badge-accent">已实现</span></div>
+            <p>通过系统原生文件夹对话框添加目录，或在设置中添加；支持别名、包含子目录、实时监控与启用开关。支持移除目录（二次确认，只删索引不动文件）。</p>
+            <ul><li>全局通配符排除规则（内置 node_modules、.git、Thumbs.db 等默认项）+ 每个来源目录独立的专属排除规则。</li><li>自动跳过点开头的隐藏项、~$ 临时文件与 desktop.ini，不跟随符号链接目录。</li><li>从资源管理器拖入文件夹到主窗口可直接添加为新来源并扫描。</li></ul></div>
 
-          <div class="fr-card"><div class="fr-card-head"><h4>FR-02 扫描流水线与增量更新</h4><span class="badge badge-accent">P0</span></div>
-            <p>五步流水线：遍历发现 → 快速入库（立即显示卡片）→ 元数据提取 → 后台 SHA-256 哈希 → 缩略图/波形队列。按 <span class="mono">size + mtime</span> 增量跳过未变文件。</p>
-            <ul><li>文件变动事件做 500–1500ms 防抖，等大文件复制写入稳定后再解析。</li><li>文件重命名/移动优先匹配哈希更新路径，保留用户已有标签与评分（P1）。</li></ul></div>
+          <div class="fr-card"><div class="fr-card-head"><h4>两遍式后台扫描与任务中心</h4><span class="badge badge-accent">已实现</span></div>
+            <p>扫描工作线程先快速统计匹配文件总数以计算真实进度，再按 300 条一批事务 UPSERT 写入 SQLite；UPSERT 完整保留已有的评分、收藏、颜色与标签。</p>
+            <ul><li>任务中心抽屉实时显示进度、当前路径与扫描/去重状态，支持暂停、继续与取消。</li><li>「重新扫描」按磁盘真实内容强制重新索引：更新变化项、清除磁盘已不存在文件的索引及孤儿标签；整个根目录不可访问时保留该来源索引并标记离线。</li></ul></div>
 
-          <div class="fr-card"><div class="fr-card-head"><h4>FR-03 按大类分区展示</h4><span class="badge badge-accent">P0</span></div>
-            <p>媒体总览 + 核心/扩展分类侧栏 + 各分类专属卡片样式。支持网格/列表切换、排序（添加时间/名称/大小/评分/时长）、缩略图尺寸滑块、多选批量操作。</p>
-            <ul><li>超过 5,000 条启用虚拟网格与缩略图懒加载。</li><li>未开启扫描的扩展分类顶部显示说明条与一键开启按钮。</li></ul></div>
+          <div class="fr-card"><div class="fr-card-head"><h4>Windows 实时文件监听</h4><span class="badge badge-accent">已实现</span></div>
+            <p>基于 ReadDirectoryChangesW 监听开启了实时开关的来源目录，manager 线程对事件做双通道防抖处理。</p>
+            <ul><li>纯删除 / 重命名旧路径通道（静默 150ms / 上限 500ms）：精确删除文件或目录子路径索引，删除前核验磁盘确实不存在。</li><li>新增/修改/重命名通道（静默 600ms / 上限 2.5s）：对该来源做增量目录对账，保留用户标注。</li><li>列表与计数自动局部刷新（保留已加载条数）；正在查看的条目被删除时自动关闭详情或预览。</li></ul></div>
 
-          <div class="fr-card"><div class="fr-card-head"><h4>FR-04 全局搜索与高级筛选</h4><span class="badge badge-accent">P0</span> <span class="badge badge-success">P1 增强</span></div>
-            <p>全局命令面板（Ctrl+K）支持文件名、标签、路径、扩展名模糊搜索及 <span class="mono">type:video ext:mp4</span>、<span class="mono">tag:冰岛</span>、<span class="mono">fav:true</span> 查询语法。</p>
-            <ul><li>高级筛选抽屉：扩展名（含 RAW 汇总）、来源目录、最低评分、颜色标签、收藏、离线状态。</li><li>当前区域即时搜索框、已选条件胶囊可逐项移除。</li></ul></div>
+          <div class="fr-card"><div class="fr-card-head"><h4>网格 / 列表浏览与无限滚动</h4><span class="badge badge-accent">已实现</span></div>
+            <p>虚拟多列网格（列数按缩略图宽度 2–8 列自适应）与列表视图切换，缩略图宽度通过按钮在 164–280px 间调节。</p>
+            <ul><li>每页 1000 条分页；距已加载底部 2.5 屏（最小 1600px）自动预取下一页，连续滚动浏览。</li><li>关闭扫描的分类页面顶部展示提示条与一键开启按钮；空结果卡片紧跟工具栏显示。</li></ul></div>
 
-          <div class="fr-card"><div class="fr-card-head"><h4>FR-05 元数据与详情检查器</h4><span class="badge badge-accent">P0</span></div>
-            <p>右侧检查器展示大图预览、文件路径、个人星级评分、标签编辑、颜色标签、EXIF/编码/尺寸/时长/哈希、来源在线状态。</p>
-            <ul><li>标签、评分、颜色只存映集数据库，不改写原文件；可选开启导出 XMP 侧车文件（默认关）。</li><li>支持「资源管理器定位」和「用默认应用打开」。</li></ul></div>
+          <div class="fr-card"><div class="fr-card-head"><h4>排序下拉与按分类记忆</h4><span class="badge badge-accent">已实现</span></div>
+            <p>工具栏自绘排序下拉面板包含 5 个字段（添加时间、文件修改时间、文件名、文件大小、个人评分）与两个方向（↑ 正序、↓ 倒序）。</p>
+            <ul><li>点击选项立即生效并写入数据库；点面板外部、按 Esc 或切换分类关闭下拉。</li><li>每个分类与视图独立保存排序字段和方向（settings 中 sort:{view} 键），重启后恢复。</li></ul></div>
 
-          <div class="fr-card"><div class="fr-card-head"><h4>FR-06 多媒体内嵌预览</h4><span class="badge badge-accent">P0</span> <span class="badge badge-success">P1/P2</span></div>
-            <p>图片缩放翻阅、音频波形播放、视频播放与外挂字幕、字体实时试衣间、PDF 封面、3D 模型卡片与后续 WebGL 交互。所有类型保留系统外部软件打开兜底。</p></div>
+          <div class="fr-card"><div class="fr-card-head"><h4>搜索与高级筛选</h4><span class="badge badge-accent">已实现</span></div>
+            <p>工具栏区域搜索框 + 全局 Ctrl+K 命令面板，支持多关键词 AND 以及 type:、ext:（含 RAW 汇总）、tag:、fav:、rating: 查询语法。</p>
+            <ul><li>高级筛选抽屉：扩展名格式、最低评分（1/3/4/5 星）、来源目录范围、仅收藏开关；实时过滤。</li><li>已激活条件以胶囊展示，支持单项移除、「重置全部」与「完成筛选」。</li></ul></div>
 
-          <div class="fr-card"><div class="fr-card-head"><h4>FR-07 标签、收藏与精选合集</h4><span class="badge badge-accent">P0</span> <span class="badge badge-success">P1 智能规则</span></div>
-            <p>多对多标签与手动合集只保存引用，不复制文件；智能合集保存白名单条件树（AND/OR 规则），新入库素材自动归类。</p></div>
+          <div class="fr-card"><div class="fr-card-head"><h4>右侧详情、批量操作与精选合集</h4><span class="badge badge-accent">已实现</span></div>
+            <p>详情栏首屏依次提供预览/播放、收藏、在资源管理器中定位、用系统默认应用打开按钮，以及 1–5 星评分、标签增删、5 色标记与文件元数据。</p>
+            <ul><li>多选操作条支持收藏所选、批量加标签、加入已有合集与取消选择。</li><li>精选合集为手动创建，只存 ID 引用不复制文件，支持备注与详情页浏览。</li></ul></div>
 
-          <div class="fr-card"><div class="fr-card-head"><h4>FR-08 重复与相似文件检测</h4><span class="badge badge-success">P1</span></div>
-            <p>SHA-256 精确查重 + pHash 感知哈希相似图检测；展示推荐保留依据（原片/RAW 优先、分辨率优先）。未选中项先进入「待清理清单」，二次确认后才进系统回收站。</p></div>
+          <div class="fr-card"><div class="fr-card-head"><h4>内置媒体与文本预览</h4><span class="badge badge-accent">已实现</span></div>
+            <p>双击卡片或点击详情按钮打开全屏预览；← / → 切换素材，Space 播放暂停，点击预览周边空白区域关闭。</p>
+            <ul><li>图片：等比大图查看与缩放过渡；视频：Media Foundation 播放、进度条与静音切换；音频：异步解码试听。</li><li>文本阅读器（TXT/MD/DOC/DOCX）：自动识别 UTF-8/UTF-16/GBK 等编码，Markdown 渲染与原文切换，DOCX 标题/正文提取，DOC 粗略文本提取；支持 A-/A+ 字号缩放、选中复制、8MB 读取与 1200 块渲染保护。</li></ul></div>
 
-          <div class="fr-card"><div class="fr-card-head"><h4>FR-09 任务中心与扫描报告</h4><span class="badge badge-accent">P0</span></div>
-            <p>任务抽屉实时显示进度、当前文件、暂停/继续/取消；独立显示缩略图队列与「扫描跳过详情」（权限不足、损坏文件、临时文件、未启用扩展名）。</p></div>
+          <div class="fr-card"><div class="fr-card-head"><h4>重复文件检测</h4><span class="badge badge-accent">已实现</span></div>
+            <p>先按文件字节大小分组筛出候选，再用纯 Rust 流式 SHA-256 比对完整内容，展示「完全重复组」。</p>
+            <ul><li>组卡显示哈希摘要、各文件大小路径、在资源管理器「定位」与「暂时忽略此组」按钮。</li><li>绝不自动删除或移动磁盘文件。</li></ul></div>
 
-          <div class="fr-card"><div class="fr-card-head"><h4>FR-10 离线目录与缓存可用</h4><span class="badge badge-success">P1</span></div>
-            <p>外接盘或 NAS 断开时保留缩略图与标签，卡片显示「来源离线」遮罩；提供离线文件智能视图，重连后自动恢复在线。</p></div>
-
-          <div class="fr-card"><div class="fr-card-head"><h4>FR-11 五页设置中心</h4><span class="badge badge-accent">P0</span></div>
-            <p>媒体目录、文件类型与规则、通用与外观、性能与缓存、数据与隐私。原型中所有开关、主题、滑块、增删目录、自定义扩展名与 JSON 导出均可真实操作。</p></div>
-
-          <div class="fr-card"><div class="fr-card-head"><h4>FR-12 多媒体库隔离与备份</h4><span class="badge badge-success">P1</span></div>
-            <p>支持「个人素材库 / 客户项目」等多个独立媒体库（各自独立数据库与标签）；SQLite 自动快照备份与 JSON 元数据导入导出。</p></div>
+          <div class="fr-card"><div class="fr-card-head"><h4>设置中心与桌面集成</h4><span class="badge badge-accent">已实现</span></div>
+            <p>五个设置子页：媒体目录、文件类型与规则、通用与外观、性能与缓存、数据与隐私。</p>
+            <ul><li>深浅双主题切换、默认网格/列表布局、关闭窗口最小化到系统托盘。</li><li>导出全部元数据 JSON 到数据库目录（reelset-metadata-export.json）并支持一键打开数据目录。</li><li>系统托盘菜单（显示主窗口、退出映集）、原生外部应用打开与资源管理器定位。</li></ul></div>
         </section>
 
         <section class="doc-section" id="mapping">
-          <h2>04 · 页面与交互原型直达对照</h2>
-          <p class="lead">原型是纯本地 HTML/CSS/JS，无需启动服务器或联网。点击下表按钮即可跳转到对应界面。</p>
+          <h2>04 · 页面与区域职责对照</h2>
+          <p class="lead">以下页面对应正式软件（Rust 原生实现）中的界面结构。仓库中的 HTML 高保真原型与视觉规范页可用于查看视觉风格与品牌色板。</p>
           <table class="spec-table">
-            <thead><tr><th>设计页面</th><th>演示重点</th><th>直达链接</th></tr></thead>
+            <thead><tr><th>页面 / 区域</th><th>当前包含的内容与操作</th><th>参考原型</th></tr></thead>
             <tbody>
-              <tr><td>媒体总览</td><td>八大分类入口、最近添加、合集与「只读不改原文件」安全承诺</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html#overview">打开</a></td></tr>
-              <tr><td>图片分类</td><td>RAW 角标、格式 Chips、高级筛选、列表/网格切换、EXIF 详情</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html#cat-image">打开</a></td></tr>
-              <tr><td>音频分类</td><td>方形专辑封面、波形叠加、无损标签、波形试听</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html#cat-audio">打开</a></td></tr>
-              <tr><td>视频分类</td><td>4K 与时长角标、播放预览、进度条与时间码</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html#cat-video">打开</a></td></tr>
-              <tr><td>字体分类</td><td>字体实时渲染缩略卡与字体试衣间输入框</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html#cat-font">打开</a></td></tr>
-              <tr><td>扩展分类未开启态</td><td>设计源文件顶部「未开启自动扫描，已索引内容可浏览」提示条</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html#cat-design">打开</a></td></tr>
-              <tr><td>重复与相似</td><td>推荐保留策略、切换保留项、加入待清理清单</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html#duplicates">打开</a></td></tr>
-              <tr><td>设置·媒体目录</td><td>添加目录、模拟扫描进度、监控/排除规则、移除确认</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html#settings-directories">打开</a></td></tr>
-              <tr><td>设置·文件类型</td><td>9 类开关、自定义扩展名映射、RAW 与字幕关联</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html#settings-types">打开</a></td></tr>
-              <tr><td>设置·数据与隐私</td><td>本地优先策略、真实导出 JSON 示例、XMP 开关说明</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html#settings-privacy">打开</a></td></tr>
+              <tr><td>媒体总览</td><td>3×3 九大类卡、最近添加、合集入口；空库横幅「添加管理目录」「前往设置」</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html">打开原型</a></td></tr>
+              <tr><td>分类浏览页</td><td>页头（分类说明与已索引数）、未开扫描提示条、快捷胶囊、区域搜索、排序下拉、缩略图调节与布局切换</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html">打开原型</a></td></tr>
+              <tr><td>右侧详情检查器</td><td>324px 固定宽；预览图/提示、文件名路径、预览与收藏、定位与默认打开、评分、标签、颜色、元数据</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html">打开原型</a></td></tr>
+              <tr><td>全屏预览</td><td>顶栏工具栏 + 内容舞台（图片/视频/音频/文本/信息卡）+ 底部编码与状态栏；支持周边空白点击关闭</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html">打开原型</a></td></tr>
+              <tr><td>重复与相似</td><td>启动 SHA-256 精确查重任务，展示重复组与哈希摘要，支持定位与忽略</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html">打开原型</a></td></tr>
+              <tr><td>设置 · 媒体目录</td><td>目录开关与专属排除编辑、添加目录表单、全局排除规则标签</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html">打开原型</a></td></tr>
+              <tr><td>设置 · 类型与规则</td><td>9 个分类规则卡（字幕、压缩文件各自独立）、自定义扩展名添加与移除</td><td><a class="btn btn-subtle btn-sm" href="../design/index.html">打开原型</a></td></tr>
+              <tr><td>视觉与品牌规范</td><td>品牌珊瑚强调色、深浅主题色板、圆角卡片与动效规范</td><td><a class="btn btn-subtle btn-sm" href="../design/design-system.html">设计规范</a></td></tr>
             </tbody>
           </table>
         </section>
@@ -167,64 +164,66 @@
         <section class="doc-section" id="flows">
           <h2>05 · 核心业务流程</h2>
           <div class="flow-steps">
-            <div class="flow-step"><b>1</b><strong>添加目录</strong><span>原生选择器选目录，默认包含子目录与监控，可设排除规则。</span></div>
-            <div class="flow-step"><b>2</b><strong>先秒级入库</strong><span>文件名与大小先入库展示；缩略图、哈希在后台队列异步补齐。</span></div>
-            <div class="flow-step"><b>3</b><strong>大类浏览</strong><span>进入图片/音频/视频或扩展类，用格式 Chip 和高级筛选快速收窄。</span></div>
-            <div class="flow-step"><b>4</b><strong>预览整理</strong><span>全屏看图播放、字体试字，打标签、评分、加入跨目录合集。</span></div>
-            <div class="flow-step"><b>5</b><strong>持续同步</strong><span>实时监控磁盘变动增量更新；外接盘拔掉保留索引，插回自动恢复。</span></div>
+            <div class="flow-step"><b>1</b><strong>添加文件夹</strong><span>原生选择框添加或拖入文件夹，设置子目录与实时监听。</span></div>
+            <div class="flow-step"><b>2</b><strong>两遍扫描入库</strong><span>先统计总数计算进度，再按 300 条事务批量写入索引。</span></div>
+            <div class="flow-step"><b>3</b><strong>分类检索浏览</strong><span>按 9 大类浏览，用格式胶囊、筛选抽屉与排序下拉定位目标。</span></div>
+            <div class="flow-step"><b>4</b><strong>预览与整理</strong><span>双击预览图片/视频/文本，打标签、评分、加颜色或收入合集。</span></div>
+            <div class="flow-step"><b>5</b><strong>实时保持同步</strong><span>磁盘删除实时移除索引，新增自动对账；重启恢复分类排序。</span></div>
           </div>
         </section>
 
         <section class="doc-section" id="safety">
-          <h2>06 · 异常状态与非破坏安全红线</h2>
+          <h2>06 · 异常与非破坏安全</h2>
           <table class="spec-table">
-            <thead><tr><th>场景</th><th>处理方式</th></tr></thead>
+            <thead><tr><th>场景</th><th>软件实际处理</th></tr></thead>
             <tbody>
-              <tr><td>无权限目录 / 损坏文件 / 正在下载文件</td><td>跳过单个异常不中断任务，写入任务中心报告；大小未稳定前不解析大文件</td></tr>
-              <tr><td>超长路径、Emoji、多语言文件名</td><td>Unicode 规范化存储；Windows 底层使用长路径前缀处理，不因单个怪文件名崩溃</td></tr>
-              <tr><td>SVG / 压缩包 / 伪装扩展名</td><td>SVG 禁脚本；压缩包不解压执行；魔数识别可执行文件直接拒绝入库</td></tr>
-              <tr><td>移除目录 / 重建索引</td><td>文案明确「不删除硬盘原文件」；重建索引前提示导出标签备份并二次确认</td></tr>
-              <tr><td>清理重复文件</td><td>只允许进入「待清理清单 → 系统回收站」，代码层禁止在清理流程调用永久删除</td></tr>
+              <tr><td>用户在资源管理器中删除文件</td><td>监听器在防抖后从数据库删除对应索引及其级联关联（标签、合集引用），界面列表与计数自动同步刷新</td></tr>
+              <tr><td>拔出移动硬盘 / 根目录不可访问</td><td>来源标记 sources.online=0 并保留原索引与标签，侧栏来源项显示「离」提醒；恢复连接后自动增量对账</td></tr>
+              <tr><td>重新扫描 / 强制重新索引</td><td>UPSERT 保留评分、标签、颜色与收藏，彻底清除磁盘上不存在文件的记录及孤儿标签</td></tr>
+              <tr><td>移除来源目录</td><td>确认弹窗明确提示后只删除数据库来源记录与关联索引，不删除磁盘文件</td></tr>
+              <tr><td>视频编码不支持 / 文档无法解析</td><td>视频底部显示解码提示条；文档显示原因说明与「用默认应用打开原文件」按钮</td></tr>
+              <tr><td>压缩包与可执行文件</td><td>压缩包只索引文件本身信息不解压；默认扩展名表不包含 exe/bat/dll 等可执行程序</td></tr>
             </tbody>
           </table>
         </section>
 
         <section class="doc-section" id="nfr">
-          <h2>07 · 性能与技术指标（以 10 万媒体文件为基准）</h2>
+          <h2>07 · 性能设计与数据存储</h2>
           <div class="spec-grid">
-            <div class="spec-card"><h4>冷启动 ≤ 2.5 秒</h4><p>先读取本地 SQLite 渲染界面，绝不在启动主线程同步遍历磁盘。</p></div>
-            <div class="spec-card"><h4>搜索 P95 ≤ 120ms</h4><p>SQLite FTS5 全文索引 + 分类/评分/格式复合索引。</p></div>
-            <div class="spec-card"><h4>滚动 55–60 FPS</h4><p>虚拟网格只实例化可视区域卡片；预生成缩略图懒加载与分档缓存。</p></div>
-            <div class="spec-card"><h4>低内存与可取消</h4><p>原生 GUI 浏览空闲内存目标 ≤ 450MB；所有扫描任务支持令牌取消。</p></div>
+            <div class="spec-card"><h4>分页与虚拟列表</h4><p>页大小 1000 条，SQL LIMIT/OFFSET 与游标过滤双路径；列表组件仅实例化可见卡片。</p></div>
+            <div class="spec-card"><h4>批量事务与防抖</h4><p>扫描每 300 条事务提交；UI 每 80ms 消费一次后台事件；删除监听 150ms 快速通道。</p></div>
+            <div class="spec-card"><h4>SQLite WAL 存储</h4><p>数据库位于 %APPDATA%\ReelSet\reelset.db，WAL 模式 + 外键级联 + 常用列索引（含 mtime）。</p></div>
+            <div class="spec-card"><h4>原生轻量运行</h4><p>无 WebView 与 JS 运行时，Win32 + Direct2D 直绘；Release 实测空闲内存约 68 MB。</p></div>
           </div>
         </section>
 
-        <section class="doc-section" id="roadmap">
-          <h2>08 · 版本路线与桌面技术选型建议</h2>
-          <div class="spec-grid">
-            <div class="spec-card"><h4>M1 · MVP（P0）</h4><p>目录管理、三大类核心+基础元数据、网格/列表、搜索筛选、标签/手动合集、预览播放器、任务中心、设置中心。</p></div>
-            <div class="spec-card"><h4>M2 · 专业增强（P1）</h4><p>外接盘卷标离线识别、智能合集规则、重复与相似清理、外挂字幕关联、多库隔离、数据库自动备份。</p></div>
-            <div class="spec-card"><h4>M3 · 高阶扩展（P2）</h4><p>WebGL 3D 预览、本地 OCR 搜图、图片对比与直方图、受控可撤销的磁盘整理工具（默认关闭）。</p></div>
-          </div>
-          <div class="spec-card" style="margin-top:14px">
-            <h4>推荐架构（原生方案，不用 WebView/Tauri）：Rust NSH 或 GPUI + gpui-kit + SQLite FTS5（双第一梯队候选）</h4>
-            <p>两条原生主路线：① GPUI + gpui-kit（Direct3D 11，75+ 带样式组件，核心久经 Zed 验证，视频与托盘/安装包需自行集成）；② NSH（Windows Win32 + Direct2D，可选纯 Rust 无 QuickJS 或 TSX 混合热更新，原生多列虚拟网格、降采样图片缓存、MF 视频、托盘与 Inno Setup 安装包齐全，但 0.11 版本变更快且带样式组件层需自建）。两者扫描核心均用 rusqlite + notify 完成，专业视频格式均建议用 libmpv 兜底。备选 C++ Qt 6 Widgets；CPUI 暂列观察。</p>
-            <div style="margin-top:12px"><a class="btn btn-subtle btn-sm" href="ux-architecture-data.md" target="_blank">查看完整数据库 DDL、状态机与 API 边界 →</a></div>
+        <section class="doc-section" id="arch">
+          <h2>08 · 技术架构与构建打包</h2>
+          <div class="spec-card">
+            <h4>纯 Rust + NSH 0.11 + SQLite</h4>
+            <p>整个软件为单一 Rust 原生进程：界面由 nsh-core 信号驱动并在 Windows 上通过 Win32 + Direct2D/DirectWrite 渲染；扫描、SHA-256、数据库和实时监听都在 Rust 工作线程执行；通过标准库 mpsc 通道把事件交给 UI 定时消费。</p>
+            <ul style="margin-top:8px">
+              <li>数据与持久化：rusqlite（bundled SQLite，WAL）+ settings 表键值配置（主题、托盘、目录排除、分类排序）。</li>
+              <li>媒体播放：nsh-platform-windows 开启 media 与 webp feature（Media Foundation 视频），音频使用 load_sound（SourceReader + XAudio2）。</li>
+              <li>文本预览依赖：encoding_rs（GBK 等编码识别）与 flate2（DOCX Deflate 解压），均为本地离线可用依赖。</li>
+              <li>构建与安装包：build.rs 调用 rc.exe 嵌入图标与版本信息；scripts/build-installer.ps1 调用 Inno Setup 6 生成中英双语安装包；另可将单个 exe 打包为免安装便携 zip。</li>
+            </ul>
+            <div style="margin-top:12px"><a class="btn btn-subtle btn-sm" href="ux-architecture-data.md" target="_blank">查看完整模块表、线程图与 SQLite DDL →</a></div>
           </div>
         </section>
 
         <section class="doc-section" id="files">
-          <h2>09 · 交付文件清单与阅读顺序</h2>
+          <h2>09 · 项目文件清单与阅读顺序</h2>
           <table class="spec-table">
             <thead><tr><th>目录</th><th>文件</th><th>用途</th></tr></thead>
             <tbody>
-              <tr><td class="mono">design/</td><td><a href="../design/index.html" style="color:var(--accent)"><strong>index.html</strong></a></td><td><strong>主交付设计稿</strong>：可直接交互的高保真桌面软件原型（深色/浅色双主题）</td></tr>
-              <tr><td class="mono">design/</td><td><a href="../design/design-system.html" style="color:var(--accent)">design-system.html</a></td><td>品牌视觉规范、色彩字体、桌面布局结构图、信息架构树、页面索引与状态规范</td></tr>
-              <tr><td class="mono">design/</td><td class="mono">css/ · js/ · assets/</td><td>原型样式表、交互逻辑脚本与本地离线 SVG 媒体封面插画（离线可用）</td></tr>
-              <tr><td class="mono">feature/</td><td><a href="index.html" style="color:var(--accent)">index.html</a></td><td>本页：图文版功能设计说明书，适合在浏览器中阅读和跳转评审</td></tr>
-              <tr><td class="mono">feature/</td><td><a href="product-requirements.md" style="color:var(--accent)">product-requirements.md</a></td><td>完整 PRD：12 个功能模块详述、优先级、验收标准、非功能需求与路线</td></tr>
-              <tr><td class="mono">feature/</td><td><a href="media-types.md" style="color:var(--accent)">media-types.md</a></td><td>完整媒体类型扩展名清单、魔数优先级、归类冲突与安全规则</td></tr>
-              <tr><td class="mono">feature/</td><td><a href="ux-architecture-data.md" style="color:var(--accent)">ux-architecture-data.md</a></td><td>信息架构 Mermaid 图、扫描/条目状态机、SQLite 建表 SQL、前后端接口边界</td></tr>
+              <tr><td class="mono">feature/</td><td><a href="index.html" style="color:var(--accent)">index.html</a></td><td>本页：当前实现版图文功能说明书，支持深浅主题切换与目录跳转</td></tr>
+              <tr><td class="mono">feature/</td><td><a href="product-requirements.md" style="color:var(--accent)">product-requirements.md</a></td><td>功能 PRD：分类、扫描与监听、浏览排序、搜索筛选、预览、设置与快捷键完整说明</td></tr>
+              <tr><td class="mono">feature/</td><td><a href="media-types.md" style="color:var(--accent)">media-types.md</a></td><td>9 大分类完整扩展名表、归类优先级、自定义扩展名校验与排除规则、预览支持矩阵</td></tr>
+              <tr><td class="mono">feature/</td><td><a href="ux-architecture-data.md" style="color:var(--accent)">ux-architecture-data.md</a></td><td>页面地图 Mermaid、模块职责、线程模型、真实 SQLite DDL 与 settings 键、构建打包说明</td></tr>
+              <tr><td class="mono">design/</td><td><a href="../design/index.html" style="color:var(--accent)">index.html</a></td><td>HTML 高保真交互原型（品牌视觉与页面布局参考）</td></tr>
+              <tr><td class="mono">design/</td><td><a href="../design/design-system.html" style="color:var(--accent)">design-system.html</a></td><td>品牌视觉规范、色彩字体与组件动效规范</td></tr>
+              <tr><td class="mono">src/</td><td class="mono">*.rs</td><td>正式软件 Rust 源码（NSH 界面、SQLite 数据层、扫描与监听、预览引擎）</td></tr>
             </tbody>
           </table>
         </section>

@@ -13,7 +13,7 @@ use nsh_core::{LayoutAnimation, LayoutCurve, LayoutTransition};
 use crate::db::Db;
 use crate::model::{
     Collection, DupeGroup, FilterState, LayoutMode, MediaItem, ModalKind, RuleConfig, SettingsTab,
-    SortKey, SourceDir, TaskRecord, TaskSnapshot, PageView,
+    SortKey, SortSpec, SourceDir, TaskRecord, TaskSnapshot, PageView,
 };
 use crate::scanner::{
     ActiveTask, WorkerEvent, start_dupe_scan, start_scan,
@@ -41,7 +41,8 @@ pub struct Ui {
     pub dark: Signal<bool>,
     pub layout: Signal<LayoutMode>,
     pub card_min: Signal<f32>,
-    pub sort: Signal<SortKey>,
+    pub sort: Signal<SortSpec>,
+    pub sort_menu_open: Signal<bool>,
     pub search: Signal<String>,
     pub search_draft: Signal<String>,
     pub filters: Signal<FilterState>,
@@ -99,11 +100,11 @@ pub fn sort_pref_key(view: &PageView) -> String {
     format!("sort:{view}")
 }
 
-pub fn load_saved_sort(db: &Db, view: &PageView) -> SortKey {
+pub fn load_saved_sort(db: &Db, view: &PageView) -> SortSpec {
     db.get_setting(&sort_pref_key(view))
         .as_deref()
-        .and_then(SortKey::from_code)
-        .unwrap_or(SortKey::DateAdded)
+        .and_then(SortSpec::from_code)
+        .unwrap_or_else(|| SortSpec::new(SortKey::DateAdded))
 }
 
 impl Ui {
@@ -132,6 +133,7 @@ impl Ui {
             layout: signal(LayoutMode::Grid),
             card_min: signal(198.0),
             sort: signal(sort_init),
+            sort_menu_open: signal(false),
             search: signal(String::new()),
             search_draft: signal(String::new()),
             filters: signal(FilterState::default()),
@@ -350,6 +352,7 @@ impl Ui {
         let saved_sort = load_saved_sort(&self.db(), &v);
         self.view.set(v);
         self.sort.set(saved_sort);
+        self.sort_menu_open.set(false);
         self.search.set(String::new());
         self.search_draft.set(String::new());
         self.filters.set(FilterState::default());
@@ -357,16 +360,23 @@ impl Ui {
         self.reload_items();
     }
 
-    /// 修改当前分类/视图的排序并立即持久化到数据库，重启后保持。
-    pub fn set_sort(&self, sort: SortKey) {
-        self.sort.set(sort);
+    /// 修改当前分类/视图的排序（字段 + 方向）并立即持久化到数据库，重启后保持。
+    pub fn set_sort(&self, spec: SortSpec) {
+        self.sort.set(spec);
         let v = self.view.get();
-        self.db().set_setting(&sort_pref_key(&v), sort.code());
+        self.db().set_setting(&sort_pref_key(&v), &spec.code());
         self.reload_items();
     }
 
-    pub fn cycle_sort(&self) {
-        self.set_sort(self.sort.get().next());
+    /// 切换排序字段：切到不同字段时使用该字段的自然默认方向，重复点当前字段保持方向不变。
+    pub fn set_sort_field(&self, key: SortKey) {
+        let cur = self.sort.get();
+        let asc = if cur.key == key { cur.asc } else { key.default_asc() };
+        self.set_sort(SortSpec { key, asc });
+    }
+
+    pub fn set_sort_dir(&self, asc: bool) {
+        self.set_sort(SortSpec { key: self.sort.get().key, asc });
     }
 
     pub fn navigate_category(&self, cat: &str) {
@@ -518,6 +528,10 @@ impl Ui {
     }
 
     pub fn close_top_layer(&self) -> bool {
+        if self.sort_menu_open.get() {
+            self.sort_menu_open.set(false);
+            return true;
+        }
         if self.modal.get().is_some() {
             self.modal.set(None);
             return true;

@@ -1,368 +1,317 @@
-# 映集 ReelSet · 交互流程、状态机与数据/技术模型
+# 映集 ReelSet · 交互流程、软件架构与数据模型
 
-> 本文补充 PRD 之外的落地结构：页面信息架构、核心业务状态机、SQLite 表结构、扫描与索引状态流转、前后端命令边界与非破坏式安全设计。
-> 可直接在支持 Mermaid 的 Markdown 阅读器（如 VS Code、Typora、Obsidian）中渲染图表。
+> 本文描述当前软件实际的桌面信息架构、交互与状态流转、Rust 模块与线程模型、SQLite 表结构及构建打包管线，可直接作为开发与维护参考。
 
 ---
 
-## 1. 桌面信息架构与页面清单
+## 1. 信息架构与页面地图
 
-### 1.1 页面地图
+应用使用单一 `PageView` 枚举驱动中间主区域路由（`src/model.rs`），当前视图保存在 `Ui.view: Signal<PageView>` 中。
 
 ```mermaid
 graph TD
-  A[映集 ReelSet 主窗口] --> B[媒体总览 Overview]
-  A --> C[全部媒体 All Media]
-  A --> D[大类浏览 Category]
-  A --> E[智能视图 Smart Views]
-  A --> F[来源目录视图 Source View]
-  A --> G[精选合集 Collections]
-  A --> H[重复与相似 Duplicates]
-  A --> I[设置中心 Settings]
-  A --> J[浮层与全局组件]
-
-  D --> D1[图片 image]
-  D --> D2[音频 audio]
-  D --> D3[视频 video]
-  D --> D4[字体 font / 设计 design / 3D model]
-  D --> D5[文档 doc / 字幕与素材包 other]
-
-  E --> E1[最近添加]
-  E --> E2[我的收藏]
-  E --> E3[离线文件]
-
-  I --> I1[媒体目录]
-  I --> I2[文件类型与规则]
-  I --> I3[通用与外观]
-  I --> I4[性能与缓存]
-  I --> I5[数据与隐私]
-
-  J --> J1[右侧详情检查器 Inspector]
-  J --> J2[全局搜索/命令面板 Ctrl+K]
-  J --> J3[全屏预览与播放器 Modal]
-  J --> J4[高级筛选抽屉 Drawer]
-  J --> J5[任务中心抽屉 Task Drawer]
+  R[映集主窗口] --> R1[自定义标题栏 chrome 44px]
+  R --> R2[工作区 workspace]
+  R --> F[根级绝对定位浮层]
+  R2 --> S[左侧导航侧栏 shell::sidebar]
+  R2 --> M[中间主区域 main_router]
+  R2 --> I[右侧详情检查器 inspector_slot 324px]
+  M --> M1[媒体总览 PageView::Overview]
+  M --> M2[全部媒体 PageView::All]
+  M --> M3[9 个分类页 PageView::Category cat]
+  M --> M4[最近添加 PageView::Recent]
+  M --> M5[我的收藏 PageView::Favorites]
+  M --> M6[精选合集 PageView::Collections]
+  M --> M7[重复与相似 PageView::Duplicates]
+  M --> M8[来源目录页 PageView::Source id]
+  M --> M9[合集详情页 PageView::CollectionDetail id]
+  M --> M10[设置中心 PageView::Settings]
+  M10 --> T1[媒体目录 Directories]
+  M10 --> T2[文件类型与规则 Types]
+  M10 --> T3[通用与外观 General]
+  M10 --> T4[性能与缓存 Performance]
+  M10 --> T5[数据与隐私 Privacy]
+  F --> F1[命令面板 Ctrl+K]
+  F --> F2[全屏预览 preview_layer]
+  F --> F3[高级筛选抽屉 / 任务中心抽屉]
+  F --> F4[模态弹窗 AddDir / NewCollection / BatchTag / RemoveSource / EditExclusions 等]
+  F --> F5[Toast 通知]
 ```
 
-### 1.2 页面状态与 Hash 锚点对应（原型评审用）
+9 个分类页通过 `PageView::Category(String)` 区分，`cat` 取值为 `image`、`audio`、`video`、`font`、`design`、`model`、`doc`、`subtitle`、`archive`。侧栏「智能视图」包含：最近添加、我的收藏、精选合集、重复与相似。
 
-原型使用单页应用结构，所有功能集中在 `design/index.html`，支持以下 Hash 链接直达：
-
-| Hash 链接 | 对应界面 | 原型可体验交互 |
-|---|---|---|
-| `index.html#overview`（或空 Hash） | 媒体总览 | 欢迎横幅、八大类卡片、最近添加、合集入口 |
-| `index.html#all` | 全部媒体 | 跨类统一网格/列表、筛选与排序 |
-| `index.html#cat-image` | 图片分类 | RAW 筛选、4:3 摄影缩略图、EXIF 详情 |
-| `index.html#cat-audio` | 音频分类 | 专辑方图、波形角标、试听播放器 |
-| `index.html#cat-video` | 视频分类 | 4K/时长角标、播放预览与进度拖动 |
-| `index.html#cat-font` | 字体分类 | 字形缩略卡、全屏实时试衣间 |
-| `index.html#cat-design` | 设计源文件 | PSD/AI 画板视觉卡片；顶部出现「未开启扫描」温和提示条 |
-| `index.html#cat-model` | 3D 模型 | 线框模型缩略图与模型信息 |
-| `index.html#cat-doc` | 文档与电子书 | PDF 封面卡片、页数元数据 |
-| `index.html#cat-other` | 字幕与素材包 | 字幕关联提示、压缩包不解压策略说明 |
-| `index.html#favorites` / `#recent` / `#offline` | 智能视图 | 收藏聚合、最近入库、离线缓存浏览 |
-| `index.html#collections` | 精选合集 | 拼贴封面、智能合集标识、新建合集弹窗 |
-| `index.html#duplicates` | 重复与相似 | 保留项切换、加入待清理清单、忽略与重置演示 |
-| `index.html#settings-directories` | 设置·媒体目录 | 添加目录（浏览器目录选择尝试 + 手动路径）、模拟扫描进度、排除规则、移除确认 |
-| `index.html#settings-types` | 设置·文件类型与规则 | 9 类扫描开关、自定义扩展名添加、RAW/字幕关联开关 |
-| `index.html#settings-general` | 设置·通用与外观 | 深浅色主题、缩略图尺寸、快捷键表 |
-| `index.html#settings-performance` | 设置·性能与缓存 | 缓存分布图、并发线程滑块、清缓存 |
-| `index.html#settings-privacy` | 设置·数据与隐私 | 本地优先声明、真实下载示例元数据 JSON、备份重建确认 |
+`is_browsing_view(&PageView)` 判定需要分页加载条目列表的浏览视图；总览页展示分类卡与最近添加小卡，设置页与重复页使用各自的页面布局。
 
 ---
 
-## 2. 核心业务状态机
+## 2. 窗口与视觉层级设计
 
-### 2.1 媒体条目索引状态（Item Lifecycle）
+### 2.1 自定义标题栏与系统窗口控制
 
-```mermaid
-stateDiagram-v2
-  [*] --> Discovered : 目录遍历发现
-  Discovered --> Queued : 扩展名/魔数命中启用规则
-  Discovered --> Ignored : 排除规则/未启用格式/伪装可执行文件
-  Queued --> MetaReady : 基础元数据写入完成
-  MetaReady --> Hashing : 后台队列提取哈希
-  MetaReady --> ThumbPending : 排队生成预览
-  Hashing --> Ready : SHA-256 完成
-  ThumbPending --> Ready : 缩略图/波形可用
-  Hashing --> DegradedReady : 哈希超时但基础信息可用
-  ThumbPending --> DegradedReady : 解码失败(使用格式占位卡)
-  Ready --> MissingOnDisk : 同在线来源下文件被外部删除
-  MissingOnDisk --> Ready : 30 秒宽限期内恢复或重命名匹配
-  MissingOnDisk --> ArchivedIndex : 超过保留期清理索引(标签可导出备份)
-  Ready --> SourceOffline : 所属外接盘/NAS 断开
-  ThumbPending --> SourceOffline
-  SourceOffline --> Ready : 卷序列号匹配重新挂载 + 快速校验
-```
+- `TitleBarStyle::Hidden` + 高度 44px，`TitleBarControls::App`。
+- 自绘三个窗口按钮挂接 `.window_control(WindowControl::Minimize / Maximize / Close)`，保留 Windows 11 Snap Layouts 悬停贴靠能力；标题栏空白区域由窗口过程返回 `HTCAPTION` 支持系统拖动与双击最大化，输入框区域返回 `HTCLIENT` 正常接收鼠标事件。
 
-**设计要点**：
-- `Ready`、`DegradedReady`、`SourceOffline` 都允许在媒体库列表中展示；只有 `SourceOffline` 不可读取原始像素/码流。
-- 元数据（标签、评分、合集关系）与物理文件存在性解耦：拔盘不会让用户的标签丢失。
-- `ArchivedIndex` 仅清理图片解码缓存与内部数据库行，绝不动磁盘文件（即使磁盘文件已不在）。
+### 2.2 主题与动效
 
-### 2.2 扫描任务状态机
+- 深浅双主题通过 `Theme::of(dark)` 色板对象提供颜色，与 `design/css/styles.css` 色板一致（强调色为暖珊瑚色）。
+- 切换主题时 `u.dark` 改变，外层 `when(u.dark.get()).otherwise(...)` 用新主题色板重建内容树，配合 `transition_colors().duration(220)` 与 `animate_layout` 平滑过渡。
+- 页面切换 `navigate()` 在进入不同视图时调用 `animate_layout(route_fade_layout())`（EaseOut 220ms 过渡）；按钮与开关带 `transition_opacity` / `transition_colors`（140–240ms）。主题选择持久化在 `settings.theme`。
 
-```mermaid
-stateDiagram-v2
-  [*] --> Idle
-  Idle --> Running : start_scan(sourceIds)
-  Running --> Paused : pause_scan()
-  Paused --> Running : resume_scan()
-  Running --> Cancelling : cancel_scan()
-  Paused --> Cancelling : cancel_scan()
-  Cancelling --> Cancelled : 当前批次事务提交后停止(已入库数据保留)
-  Running --> Completed : 所有队列与收尾任务完成
-  Running --> Failed : 根目录不可读且非临时离线
-  Completed --> [*]
-  Cancelled --> [*]
-  Failed --> [*]
-```
+### 2.3 浮层层级与点击模型
+
+NSH 的 `on_press`（`EventKind::Press`）派发给命中位置**最内层且注册了 Press 监听的节点**。基于这一特性，项目采用以下浮层结构：
+
+- **全局浮层挂在 `lib.rs` 根节点末尾**：作为 `root` 最后的绝对定位子节点（`.absolute().inset_0()`），带高 `z_index`（抽屉约 115、模态弹窗约 120、其他高层浮层 130+、全屏预览 150），覆盖在 `workspace` 上方且不被内部容器裁切。
+- **预览背景点击关闭**：预览中部的内容舞台容器（`flex_1` 充满四周留白区域）注册 `.on_press(move || u.close_preview())`；同时给文本阅读卡、视频卡、音频卡与其他格式兜底卡的根节点注册一个空的 `.on_press(move || {})`。点击周边空白命中舞台容器关闭预览，点击卡片内部则被卡片自身的监听器处理（文本选择、图片缩放、按钮点击）而不触发关闭。
+- **排序下拉面板**：在浏览页根容器（`.relative()`）末尾挂载两个**同级**绝对定位子节点——透明背景点击层（`z_index(60)`，`inset_0`）和排序下拉面板（`z_index(70)`）。NSH 的 `z_index` 在同级兄弟之间比较，因此面板显示在同级遮罩之上；面板根节点注册空 `on_press` 吸收面板内空白区域的点击。
 
 ---
 
-## 3. 数据库模型（SQLite + FTS5）
+## 3. Rust 代码模块结构
 
-### 3.1 设计原则
+| 文件 | 职责 |
+|---|---|
+| `src/main.rs` | Windows GUI 子系统入口，调用库入口启动应用 |
+| `src/lib.rs` | 应用根组件、窗口属性、全局 `on_key` 快捷键（Ctrl+K / Esc / ← / → / Space）、系统托盘与托盘菜单（「显示映集主窗口」「退出映集」）、拖放文件夹导入、全局浮层挂载；`#[cfg(test)]` 单元与集成测试 |
+| `src/model.rs` | `PageView`、`SettingsTab`、`FilterState`、`SortKey`、`SortSpec`、`RULE_SEEDS` 9 类规则种子、`MediaItem` 预览能力判断、`matches_query` 搜索语法解析 |
+| `src/theme.rs` | 深浅主题色板 `Theme`、分类颜色/名称/图标字形映射 |
+| `src/db.rs` | SQLite 打开与初始化、来源与条目 CRUD 与 UPSERT、标签/颜色/评分/合集持久化、`filter_sql` 与 `order_sql`、分页查询与流式搜索过滤、元数据查询 |
+| `src/scanner.rs` | 两遍式目录扫描（`start_scan`）、排除与通配符匹配、纯 Rust 流式 SHA-256、目录增量对账（`reconcile_source`）、精准删除入库（`remove_paths_from_index`）、重复文件比对（`start_dupe_scan`）；测试素材生成函数仅在 `#[cfg(test)]` 下编译 |
+| `src/watcher.rs` | `ReadDirectoryChangesW` 实时目录监听、监听线程生命周期管理、删除与变更双通道防抖、发送 `WorkerEvent::FsChanged` |
+| `src/ui_state.rs` | `Ui` 信号状态容器、分页加载与无限滚动、筛选/搜索/排序持久化、扫描与去重任务控制与进度消费、标签/评分/收藏/颜色操作、导出元数据 JSON |
+| `src/shell.rs` | 标题栏内部组件、左侧侧栏（分类计数、智能视图、来源目录与离线标记） |
+| `src/views_browse.rs` | 媒体总览页、浏览页（页头、提示条、工具栏与排序下拉、筛选胶囊条、网格与列表卡片、无限滚动、多选操作条）、合集页与重复检测页 |
+| `src/views_settings.rs` | 设置页 5 个子页（目录、类型规则与自定义扩展名、通用外观、性能统计、隐私与导出） |
+| `src/panels.rs` | 右侧详情检查器、全屏预览舞台与 Markdown 块/富文本渲染、命令面板、高级筛选抽屉、任务中心抽屉、模态弹窗与 Toast |
+| `src/text_preview.rs` | 文本预览引擎：多编码解码、Markdown 块与行内解析、DOCX ZIP 与 XML 提取、旧版 DOC 文本启发式提取；配套单元测试 |
+| `src/widgets.rs` | 通用自绘控件：按钮、小按钮、图标按钮、胶囊、开关、徽章、输入框、模态框与抽屉外壳 |
 
-- 默认使用 **SQLite（WAL 模式）**，零外部数据库部署，适合桌面单机。
-- 文件路径与内容哈希分开处理：路径会变（重命名/移动），哈希用于内容级去重与移动识别。
-- 标签、合集与媒体为多对多关系；智能合集规则存 JSON 表达式树，查询时翻译为参数化 SQL `WHERE` 子句（严禁字符串拼接用户输入，防 SQL 注入）。
-- 数据库只存元数据、标签与缩略图文件引用；缩略图二进制文件存文件系统缓存目录（避免数据库膨胀到几十 GB）。
+---
 
-### 3.2 核心表 DDL 示意
+## 4. 状态容器与线程模型
+
+### 4.1 `Ui` 信号状态容器
+
+`Ui` 是 `#[derive(Clone, Copy)]` 结构体，所有字段均为 `Signal<T>`（Copy 信号句柄），可按值捕获进 `move` 闭包与异步任务。
+
+- 普通字段使用 `signal(...)`（按值相等判断跳过重复刷新）。
+- 持有 `Rc<T>`、通道 `mpsc::Sender` 或文本预览对象等类型的字段使用 `signal_with(..., SignalEquals::Never)`（如 `db_sig`、`preview_doc`），每次 `set` 都通知监听者，因此连续切换不同文本文件时正文子树必定重新构建（正文区域使用 NSH `dynamic(move || ...)` 读取 `preview_doc` 与 `preview_md_raw`）。
+
+核心信号分组：
+
+- 导航与外观：`view`、`settings_tab`、`dark`、`layout`、`card_min`。
+- 列表与计数：`items`、`total_filtered`、`sources`、`counts`、`collections`、`rules`、`exclusions`、`rev`。
+- 筛选排序与搜索：`search`、`search_draft`、`filters`、`sort: Signal<SortSpec>`、`sort_menu_open`。
+- 选择与详情：`selected_ids`、`inspector_id`。
+- 预览：`preview_id`、`preview_play`、`preview_muted`、`preview_zoom`、`preview_pos`、`preview_dur`、`preview_err`、`preview_doc`、`preview_md_raw`、`preview_font_scale`。
+- 浮层与反馈：`palette_open`、`palette_q`、`modal`、`filter_drawer`、`task_drawer`、`toast`。
+- 后台任务：`task`、`history`、`tx`、`rx`、`active_task`、`sounds`。
+
+### 4.2 线程与事件流
+
+```mermaid
+graph LR
+  UI[UI 主线程 NSH 事件循环] -->|启动任务| SCAN[reelset-scan 扫描线程]
+  UI -->|启动去重| DUPE[reelset-dupe 去重线程]
+  SCAN -->|mpsc Progress / ScanDone| CH[共享 mpsc 通道]
+  DUPE -->|mpsc Progress / DupeDone| CH
+  W1[watcher 各来源监听线程] --> MGR[watcher manager 防抖线程]
+  MGR -->|reconcile_source / remove_paths_from_index| DBW[(SQLite WAL 独立连接)]
+  MGR -->|mpsc FsChanged| CH
+  CH --> T80[UI set_interval 80ms 消费 drain_worker_events]
+  T80 --> SIG[更新 task / items / counts 等 Signal]
+  SIG --> UI
+```
+
+- **扫描线程**：两遍遍历，第一遍发送 `Progress` 统计进度，第二遍每 300 条一个事务批量写入。`cancel` 与 `pause` 是 `Arc<AtomicBool>`，遍历循环每 80ms 检查一次。
+- **SQLite 多连接**：UI 主连接存于 `RefCell<Connection>`；扫描、监听对账与去重等后台线程各自用 `open_conn(path)` 打开独立连接。连接统一设置 `busy_timeout(8s)` 与 WAL 模式，支持并发读写。
+- **监听线程组**：每个开启 `watch` 的来源目录对应一个 `watch_one` 线程，阻塞等待目录变更通知并解析 `FILE_NOTIFY_INFORMATION`；manager 线程每秒核对来源增减，按双通道防抖时间戳触发同步，完成后投递 `WorkerEvent::FsChanged`。
+- **音频异步解码**：`spawn` 调用 `load_sound(file_uri).await` 解码完成后存入 `sounds` 向量持有句柄，播放声音不阻塞 UI 线程。
+
+### 4.3 扫描任务状态流转
+
+- 任务快照 `TaskSnapshot` 记录 `active`、`paused`、`kind`（`scan` / `dupe` 等）、`name`、`progress`（百分比）、`scanned`、`found`、`current`（当前处理路径文本）。
+- 用户点击暂停/继续翻转 `pause` 原子布尔；点击取消置位 `cancel` 原子布尔，工作线程在最近的检查点退出并发送结束事件。UI 收到完成后写入 `history`（当前会话历史记录列表）并弹出 Toast 或刷新列表。
+- 任务中心抽屉在 `task.active` 为真时显示进行中的任务卡，否则显示空闲说明与历史记录。
+
+---
+
+## 5. 数据生命周期与同步逻辑
+
+### 5.1 条目索引状态
+
+- **入库**：文件扩展名命中已开启规则且未被排除规则跳过，插入 `items` 表（初始 `rating=0`、`favorite=0`、`color=''`，`added_at` 取当天日期）。
+- **更新**：再次扫描或实时对账时按 `path` 冲突 UPSERT，仅刷新文件系统相关字段，保留用户标注。
+- **移除**（只清理数据库，不动磁盘）：
+  - 实时删除事件核验磁盘不存在后直接 DELETE；
+  - 手动扫描或增量对账时 `purge_missing_items` 批量核验 `!path.exists()` 后 DELETE；
+  - 用户移除整个来源目录时按 `source_id` 外键 `ON DELETE CASCADE` 清理。
+- 删除 `items` 行时通过外键级联同步清理 `item_tags` 与 `collection_items` 关联行，并执行清理孤儿 `tags` 的语句（`DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM item_tags)`）。
+
+### 5.2 来源根目录离线（盘符拔出）
+
+- 根目录整体不可访问时，`reconcile_source` 将 `sources.online = 0` 并跳过文件清理，原索引条目完整保留（避免误拔盘导致大量标签丢失）。
+- 侧栏来源目录项在 `online == false` 时把图标渲染为警示色并显示「离」小标记。
+- 根目录恢复可访问后，实时监听或下次扫描将其标回 `online = 1` 并对账差异。
+
+### 5.3 实时监听双通道参数
+
+| 通道 | 事件来源 | 防抖参数 | 动作 |
+|---|---|---|---|
+| 纯删除精准通道 | `FILE_ACTION_DELETED`（2）与 `FILE_ACTION_RENAMED_OLD_NAME`（4），且批次内无其他动作 | 静默 150ms / 上限 500ms | `remove_paths_from_index`：路径 `COLLATE NOCASE` 精确匹配或目录分隔符边界前缀匹配（保护同前缀兄弟目录如 `photos` 与 `photos2`），执行前确认磁盘不存在，事务批量 DELETE + 清孤儿标签 |
+| 变更对账通道 | 新增、修改、重命名目标路径等含 `needs_walk` 的批次 | 静默 600ms / 上限 2500ms | `reconcile_source`：按当前已开启规则与排除规则重扫该目录、UPSERT 变更、清理不存在项；根目录不可访问只标离线 |
+
+---
+
+## 6. SQLite 数据模型
+
+数据库默认路径：`%APPDATA%\ReelSet\reelset.db`（`REELSET_DB_PATH` 环境变量可指定其他路径）。首次打开自动创建全部表与索引，并写入默认排除规则、默认 `scan_rules` 开关与 `settings.theme = 'dark'`。
+
+### 6.1 连接参数
 
 ```sql
--- 多库支持：每个媒体库一个独立 SQLite 文件；libraries 为全局注册表（或存于全局 config.db）
+PRAGMA journal_mode=WAL;
+PRAGMA synchronous=NORMAL;
+PRAGMA foreign_keys=ON;
+-- 另设置 busy_timeout = 8000 毫秒
+```
+
+### 6.2 完整建表 DDL（与 `src/db.rs` 一致）
+
+```sql
 CREATE TABLE IF NOT EXISTS sources (
-  id                INTEGER PRIMARY KEY AUTOINCREMENT,
-  display_name      TEXT NOT NULL,
-  root_path         TEXT NOT NULL,              -- 规范化绝对路径（统一分隔符，去末尾斜杠）
-  volume_serial     TEXT,                       -- Windows 卷序列号或文件系统 UUID，用于重挂载识别
-  volume_label      TEXT,
-  is_online         INTEGER NOT NULL DEFAULT 1,
-  scan_enabled      INTEGER NOT NULL DEFAULT 1,
-  watch_enabled     INTEGER NOT NULL DEFAULT 1,
-  include_subdirs   INTEGER NOT NULL DEFAULT 1,
-  custom_excludes   TEXT NOT NULL DEFAULT '[]', -- JSON 数组：字符串通配符
-  last_scan_at      INTEGER,
-  last_scan_status  TEXT,
-  created_at        INTEGER NOT NULL,
-  UNIQUE(root_path)
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    path TEXT NOT NULL UNIQUE,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    watch INTEGER NOT NULL DEFAULT 1,
+    subdirs INTEGER NOT NULL DEFAULT 1,
+    online INTEGER NOT NULL DEFAULT 1,
+    last_scan TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+    path TEXT NOT NULL UNIQUE,
+    file_name TEXT NOT NULL,
+    name TEXT NOT NULL,
+    ext TEXT NOT NULL,
+    category TEXT NOT NULL,
+    size INTEGER NOT NULL DEFAULT 0,
+    mtime INTEGER NOT NULL DEFAULT 0,
+    added_at TEXT NOT NULL DEFAULT (date('now')),
+    rating INTEGER NOT NULL DEFAULT 0,
+    favorite INTEGER NOT NULL DEFAULT 0,
+    color TEXT NOT NULL DEFAULT '',
+    offline INTEGER NOT NULL DEFAULT 0,
+    last_seen INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_items_category ON items(category);
+CREATE INDEX IF NOT EXISTS idx_items_source ON items(source_id);
+CREATE INDEX IF NOT EXISTS idx_items_fav ON items(favorite);
+CREATE INDEX IF NOT EXISTS idx_items_size ON items(size);
+CREATE INDEX IF NOT EXISTS idx_items_mtime ON items(mtime);
+
+CREATE TABLE IF NOT EXISTS tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS item_tags (
+    item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (item_id, tag_id)
+);
+
+CREATE TABLE IF NOT EXISTS collections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS collection_items (
+    collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    PRIMARY KEY (collection_id, item_id)
 );
 
 CREATE TABLE IF NOT EXISTS scan_rules (
-  type_key          TEXT PRIMARY KEY,           -- image/audio/video/font/design/model/doc/subtitle/archive/custom
-  enabled           INTEGER NOT NULL DEFAULT 0,
-  extensions        TEXT NOT NULL,              -- JSON 数组：小写无点扩展名
-  is_user_modified  INTEGER NOT NULL DEFAULT 0
+    key TEXT PRIMARY KEY,
+    enabled INTEGER NOT NULL
 );
-
-CREATE TABLE IF NOT EXISTS media_items (
-  id                INTEGER PRIMARY KEY AUTOINCREMENT,
-  source_id         INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
-  relative_path     TEXT NOT NULL,              -- 相对 root_path 的路径，离线重挂盘符时可拼回
-  file_name         TEXT NOT NULL,
-  ext               TEXT NOT NULL,              -- 小写扩展名（不含点）
-  category          TEXT NOT NULL,              -- image/audio/video/font/design/model/doc/other
-  file_size         INTEGER NOT NULL DEFAULT 0,
-  mtime_ns          INTEGER NOT NULL DEFAULT 0, -- 修改时间纳秒，用于快速增量判断
-  ctime_ns          INTEGER NOT NULL DEFAULT 0,
-  added_at          INTEGER NOT NULL,
-  indexed_at        INTEGER NOT NULL,
-  index_state       TEXT NOT NULL DEFAULT 'QUEUED',
-  is_present        INTEGER NOT NULL DEFAULT 1, -- 0 表示来源在线但磁盘上已找不到（missing）
-  quick_hash        TEXT,                       -- 头尾抽样快速哈希，辅助移动/重命名匹配
-  sha256            TEXT,                       -- 完整哈希（后台低优先级填充）
-  rating            INTEGER NOT NULL DEFAULT 0 CHECK (rating BETWEEN 0 AND 5),
-  color_label       TEXT NOT NULL DEFAULT '',   -- red/orange/green/blue/purple/''
-  is_favorite       INTEGER NOT NULL DEFAULT 0,
-  duration_ms       INTEGER,                    -- 音视频时长；非时长类为 NULL
-  width             INTEGER,                    -- 图片/视频宽
-  height            INTEGER,                    -- 图片/视频高
-  meta_json         TEXT NOT NULL DEFAULT '{}', -- EXIF、codec、fps、字体家族等结构化扩展元数据
-  thumb_small       TEXT,                       -- 相对缓存目录路径（256px）
-  thumb_large       TEXT,                       -- 相对缓存目录路径（512/1024px）
-  preview_state     TEXT NOT NULL DEFAULT 'PENDING',
-  UNIQUE(source_id, relative_path)
+CREATE TABLE IF NOT EXISTS custom_exts (
+    ext TEXT PRIMARY KEY,
+    rule_key TEXT NOT NULL
 );
-
-CREATE INDEX IF NOT EXISTS idx_media_cat_added ON media_items(category, added_at DESC);
-CREATE INDEX IF NOT EXISTS idx_media_cat_ext   ON media_items(category, ext);
-CREATE INDEX IF NOT EXISTS idx_media_source    ON media_items(source_id, is_present);
-CREATE INDEX IF NOT EXISTS idx_media_sha256    ON media_items(sha256) WHERE sha256 IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_media_rating    ON media_items(rating) WHERE rating > 0;
-CREATE INDEX IF NOT EXISTS idx_media_favorite  ON media_items(is_favorite) WHERE is_favorite = 1;
-
--- 全文搜索（文件名、标签、扩展名）：独立 FTS5 表，由应用事务同步维护，避免路径敏感信息外泄到不期望的表
-CREATE VIRTUAL TABLE IF NOT EXISTS media_fts USING fts5(
-  file_name,
-  tags_text,
-  ext_text,
-  content=''
+CREATE TABLE IF NOT EXISTS exclusions (
+    pattern TEXT PRIMARY KEY
 );
-
-CREATE TABLE IF NOT EXISTS tags (
-  id                INTEGER PRIMARY KEY AUTOINCREMENT,
-  name              TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  created_at        INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS item_tags (
-  item_id           INTEGER NOT NULL REFERENCES media_items(id) ON DELETE CASCADE,
-  tag_id            INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
-  PRIMARY KEY (item_id, tag_id)
-);
-CREATE INDEX IF NOT EXISTS idx_item_tags_tag ON item_tags(tag_id, item_id);
-
-CREATE TABLE IF NOT EXISTS collections (
-  id                INTEGER PRIMARY KEY AUTOINCREMENT,
-  name              TEXT NOT NULL,
-  is_smart          INTEGER NOT NULL DEFAULT 0,
-  rule_json         TEXT,                       -- 智能合集条件树 JSON
-  cover_item_ids    TEXT NOT NULL DEFAULT '[]',
-  created_at        INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS collection_items (
-  collection_id     INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
-  item_id           INTEGER NOT NULL REFERENCES media_items(id) ON DELETE CASCADE,
-  position          INTEGER NOT NULL DEFAULT 0,
-  added_at          INTEGER NOT NULL,
-  PRIMARY KEY (collection_id, item_id)
-);
-
--- 相似与重复分组（P1）
-CREATE TABLE IF NOT EXISTS dupe_groups (
-  id                INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind              TEXT NOT NULL,              -- exact | similar_image | similar_video
-  status            TEXT NOT NULL DEFAULT 'open', -- open | ignored | resolved
-  suggested_keep_id INTEGER,
-  created_at        INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS dupe_members (
-  group_id          INTEGER NOT NULL REFERENCES dupe_groups(id) ON DELETE CASCADE,
-  item_id           INTEGER NOT NULL REFERENCES media_items(id) ON DELETE CASCADE,
-  stage            TEXT NOT NULL DEFAULT 'candidate', -- candidate | keep | trash_pending | trashed | dismissed
-  similarity_score  REAL,
-  PRIMARY KEY (group_id, item_id)
-);
-
--- 撤销与操作审计日志（保障非破坏式体验可追溯）
-CREATE TABLE IF NOT EXISTS operation_log (
-  id                INTEGER PRIMARY KEY AUTOINCREMENT,
-  action_type       TEXT NOT NULL,              -- batch_tag / move_to_trash / collection_change / xmp_export
-  payload_json      TEXT NOT NULL,              -- 记录变更前后值或回收站请求信息
-  reversible        INTEGER NOT NULL DEFAULT 1,
-  created_at        INTEGER NOT NULL
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
 );
 ```
 
-### 3.3 ER 关系简图
+### 6.3 字段与关系约定
 
-```text
-sources (1) ────< (N) media_items (N) >──── (N) tags  [通过 item_tags]
-                         │
-                         ├────< (N) collection_items >──── (1) collections
-                         │
-                         └────< (N) dupe_members >──── (1) dupe_groups
-```
+- `items.ext` 大写存储（如 `JPG`、`MD`）；`category` 取 9 个分类键之一；`name` 为去扩展名主干，`file_name` 为完整文件名。
+- `items.mtime` 为 Unix 秒时间戳，供文件修改时间排序使用（对应 `idx_items_mtime` 索引）。
+- `items.offline` 作为条目状态参考字段（默认 0），重复检测结果中的文件在线状态由它读取计算。
+- 标签读取使用子查询 `group_concat(t.name, char(31))` 一次聚合（以 ASCII `\x1f` 分隔），在 Rust 中拆分为 `Vec<String>`，避免逐条查询产生 N+1。
+- 关系图：`sources 1 ──< N items`，`items N ──< M tags`（经 `item_tags`），`items N ──< M collections`（经 `collection_items`），全部子表外键为 `ON DELETE CASCADE`。
 
-### 3.4 智能合集规则 JSON 示例
+### 6.4 `settings` 表键值规范
 
-```json
-{
-  "op": "AND",
-  "children": [
-    { "field": "category", "cmp": "eq", "value": "video" },
-    { "field": "width", "cmp": "gte", "value": 3840 },
-    { "field": "tags", "cmp": "has_any", "value": ["B-roll", "空镜"] }
-  ]
-}
-```
+| 键 | 值格式 | 说明 |
+|---|---|---|
+| `theme` | `dark` / `light` | 当前界面主题 |
+| `close_to_tray` | `true` / `false` | 关闭主窗口是否最小化到托盘 |
+| `src_excl_{source_id}` | 换行/逗号/分号分隔文本 | 来源目录专属排除模式 |
+| `sort:{PageView}` | `{field}:{asc\|desc}` | 排序字段与方向持久化，例如 `sort:category:image = "modified:asc"` |
 
-后端将该白名单字段树编译为预编译 SQL，例如 `category = ?1 AND width >= ?2 AND id IN (...)`，操作符与字段名均走枚举白名单映射。
+`SortSpec` 字段编码：`date_added`（添加时间 `i.added_at`）、`modified`（修改时间 `i.mtime`）、`name`（文件名 `i.file_name COLLATE NOCASE`）、`size`（大小 `i.size`）、`rating`（评分 `i.rating`）。若设置值只有 `field` 没有方向后缀，按字段默认方向解析（`name` 正序，其余倒序）。
 
 ---
 
-## 4. 缓存目录与文件布局
+## 7. 查询、分页与搜索实现
 
-以 Windows 为例（`%LOCALAPPDATA%\ReelSet\`）：
+### 7.1 `filter_sql` 条件
+
+基础 `WHERE 1=1`，参数全部使用 SQLite 占位符绑定（`params_from_iter`），不拼接用户输入文本：
+
+- `PageView::Category(c)` → `AND i.category=?`；`Favorites` → `AND i.favorite=1`；`Source(id)` → `AND i.source_id=?`；`CollectionDetail(cid)` → `AND i.id IN (SELECT item_id FROM collection_items WHERE collection_id=?)`。
+- `FilterState.format`（非 `all`）：`"RAW"` 匹配 `('RAF','DNG','CR2','CR3','NEF','ARW','ORF','RW2')`，其余 `i.ext=?`。
+- `filter.source_id` → `AND i.source_id=?`；`min_rating > 0` → `AND i.rating>=?`；`color` 非空 → `AND i.color=?`；`fav_only` → `AND i.favorite=1`。
+
+### 7.2 分页与搜索路径
+
+- `PAGE_SIZE = 1000`；`Ui` 保存 `items`（当前已加载的条目）和 `total_filtered`（`count_items` 精确计数）。
+- 搜索为空：`SELECT {ITEM_COLS}, {TAGS_SELECT} FROM items i {where_sql} ORDER BY {order} LIMIT {limit} OFFSET {offset}`。
+- 搜索非空：`query_filtered_stream` 用 SQL 游标按 `ORDER BY` 逐行读取并在 Rust 侧用 `matches_query` 过滤（多关键词 AND、`type:`/`ext:`/`tag:`/`fav:`/`rating:` 属性语法），跳过前 `offset` 条并收集 `limit` 条即停。
+- 每次 `ORDER BY` 末尾带 `i.id {dir}` 二级排序，保证分页游标稳定。`load_more_items` 以当前 `items.len()` 为 `offset` 追加下一页；`reload_items_preserving` 保留当前已加载条数重新查询。
+
+---
+
+## 8. 预览架构说明
+
+- `open_preview(id)` 重置播放与缩放状态，若 `item.can_text_preview()` 则调用 `text_preview::load_text_preview` 加载文本数据到 `preview_doc`，设置 `preview_id` 后延迟 160ms 将 `preview_play` 置为 `true` 触发视频播放。
+- `preview_stage` 根据当前条目类型互斥挂载四种舞台：视频舞台（`video()` + 自绘控制浮层）、音频舞台（`audio_stage`）、图片舞台（`image()` + 缩放容器）、通用信息卡舞台（含字体字样展示），文本预览由独立的 `text_stage`（`preview_doc.is_some()`）显示。
+- `text_stage` 正文放在 `dynamic(move || ...)` 区域中，读取 `u.preview_doc.get()` 与 `u.preview_md_raw.get()`：切换文件或切换 Markdown 原文/渲染时整个滚动内容区按新数据重建；字号缩放则通过每个 `text` 上的响应式 `text_size` 与 `line_height` 闭包局部生效，无需重建节点树。
+
+---
+
+## 9. 文件目录与构建产物布局
+
+程序运行时写入用户数据目录的位置：
 
 ```text
 %APPDATA%\ReelSet\
-├─ config.json                 # 全局窗口状态、主题、快捷键、媒体库注册列表
-└─ libraries\
-   ├─ personal.db              # 个人素材库 SQLite 主库（-wal/-shm 自动管理）
-   └─ personal.backups\        # 最近 3 份数据库自动快照
-
-%LOCALAPPDATA%\ReelSet\
-├─ cache\
-│  ├─ thumbs\{hash前2位}\{sha256}_256.webp
-│  ├─ thumbs\{hash前2位}\{sha256}_512.webp
-│  ├─ previews\{sha256}_1024.jpg
-│  ├─ waveforms\{sha256}.json   # 预计算峰值数组，播放时即时绘制任意缩放波形
-│  ├─ fonts\                    # 临时授权字体预览句柄（非复制字库）
-│  └─ proxies\                  # 极少数浏览器无法直接解码的视频临时低码率代理（LRU 淘汰）
-└─ logs\                        # 滚动诊断日志（默认路径脱敏）
+├─ reelset.db                   # SQLite 主数据库（WAL 模式，伴随 -wal / -shm 文件）
+├─ tray-icon.png                # 从 exe 内嵌字节释放到磁盘的托盘图标文件
+└─ reelset-metadata-export.json # 用户在「设置 → 数据与隐私」点击导出后生成的元数据备份
 ```
 
-- **按内容哈希命名缩略图**：同一文件在多个目录有完全重复副本时，只存一份缩略图，天然节省缓存空间；文件修改后哈希改变，旧缩略图可在清理时按「无引用哈希」回收。
-- **缩略图色彩管理**：读取嵌入 ICC Profile 并转换到 sRGB 再编码缩略图；RAW 内嵌 JPEG 同样过一遍 ICC 处理，保证与 Photoshop/Lightroom 观感一致。
-- **磁盘写权限隔离**：默认对 `sources.root_path` 只申请读取权限；写 XMP 或删除文件均显式弹窗确认后执行。
+编译与打包输出：
 
----
-
-## 5. 核心层与 UI 层边界（原生 Rust GPUI 架构示意）
-
-不使用 WebView / Tauri IPC。整个程序为单一 Rust 原生进程（外部工具如 `ffmpeg`/`ffprobe` 或可选 mpv 播放实例另计），拆分为 **Core 业务核心 crate**（`reelset-core`，纯 Rust 库，不依赖 GUI 类型）与 **UI crate**（`gpui-kit` / GPUI 视图层）。
-
-### 5.1 分层结构
-
-```text
-reelset-core (纯 Rust 库：扫描、SQLite、缩略图、标签、合集、查重、播放调度接口)
-      ↑  调用命令 (fn / trait) + tokio::sync::mpsc 通道回传进度事件
-reelset-app  (GPUI + gpui-kit 界面层：Entity / Render 视图、键盘快捷键、弹层、播放器窗口)
-```
-
-### 5.2 Core 核心接口（UI 通过服务句柄调用，绝不直接遍历磁盘或写 SQL）
-
-```rust
-// 同步或 async 核心 API 签名示意（所有写磁盘操作需显式确认令牌）
-add_source(path: PathBuf, options: SourceOptions) -> Result<SourceInfo>
-update_source(source_id: i64, patch: SourcePatch) -> Result<SourceInfo>
-remove_source(source_id: i64) -> Result<()> // 仅删数据库记录与孤儿缓存，不动原文件
-start_scan(source_ids: Vec<i64>, full_rescan: bool) -> Result<TaskId>
-pause_scan(task_id: TaskId) / resume_scan(task_id: TaskId) / cancel_scan(task_id: TaskId)
-query_media(query: MediaQuery) -> Result<MediaPage> // 分页/游标返回缩略图路径而非原图全尺寸解码
-get_item_detail(item_id: i64) -> Result<MediaDetail>
-set_item_tags(item_ids: &[i64], add: &[String], remove: &[String]) -> Result<()>
-set_item_rating(item_ids: &[i64], rating: u8) -> Result<()>
-thumbnail_path(item_id: i64, tier: ThumbTier) -> Option<PathBuf> // 返回 256/512/1024 WebP 缓存路径
-open_external(item_id: i64, app_path: Option<PathBuf>) -> Result<()>
-reveal_in_folder(item_id: i64) -> Result<()>
-trash_items_confirmed(item_ids: &[i64], confirm_token: &str) -> Result<()>
-```
-
-### 5.3 Core → UI 事件回传（Channel + GPUI Entity 通知）
-
-后台扫描线程/任务通过 `tokio::sync::mpsc` 发送批量事件；UI 侧在 GPUI 异步上下文中消费并调用 `cx.update_entity(...)` + `cx.notify()` 触发重绘：
-
-- `ScanProgress { task_id, percent, found_count, current_name }`：**每 100–150ms 聚合批量推送一次**，切勿每发现一个文件就触发一次 UI 刷新，否则 10 万文件扫描会造成事件风暴。
-- `ScanCompleted { task_id, added, updated, warnings }`
-- `SourceOffline { source_id }` / `SourceOnline { source_id }`：实时文件监听 `notify` 事件经 500–1500ms 防抖去重后，增量更新内存列表与分类计数。
-- `ThumbnailReady { item_id, tier, cache_path }`：只刷新当前可视区域内 `item_id` 对应的卡片图片源（局部 `cx.notify()` 或标记可见卡片索引），不重建整个媒体库模型。
-
-**原生化内存与绘制红线**
-- 网格卡片只把 `thumbnail_path(item_id, ThumbTier::Small/Medium)` 指向的预缩放 WebP 路径或 `RenderImage` 交给 GPUI，绝不把原图路径直接传给默认缓存（防止缓存原图全尺寸纹理撑爆内存/显存）。
-- 自绘大图缩放时限制单张最大纹理尺寸与缓存容量（例如 `ImageCache` 按字节上限淘汰，调用 `cx.drop_image` 释放 GPU 资源）。
-- 如需嵌入 libmpv `wid` 子窗口，子窗口生命周期由独立 `PlayerHost` 管理；播放窗口移动/缩放/隐藏时同步更新或停止子窗口绘制，退出时先停止解码并销毁渲染上下文再销毁 mpv handle。
-
----
-
-## 6. 非破坏式安全红线（工程验收 Checklist）
-
-1. 扫描器源码中只允许出现只读文件打开模式（`File::open` / `read`），不得对 `source` 路径调用 `remove_file`、`rename`、`create_dir_all` 或写文件。
-2. 数据库迁移失败或损坏时，备份文件优先恢复；绝不通过格式化或删除目录来「解决问题」。
-3. 「移除目录」「清空媒体库」「重建索引」三个动作文案中必须出现「**不会删除硬盘原始文件**」字样；其中「重建索引」因会重置未导出标签，需先提供一键导出备份按钮。
-4. 「清理重复文件」默认进入应用内 `trash_pending` 状态，只有显式确认后才调用系统回收站接口；禁止调用永久删除 API。
-5. 任何「整理到磁盘」重命名/移动功能（仅 P2 后续规划）默认关闭，执行前必须展示逐条前后路径对照表与同名冲突处理策略，并写入可撤销日志。
+- `target/release/nsh-app-reelset.exe`：`cargo build --release` 产出的独立可执行文件（内嵌应用图标与 VERSIONINFO）。
+- `dist/ReelSet-Setup-<版本号>-x64.exe`：`scripts/build-installer.ps1` 调用 Inno Setup 6 根据 `installer/ReelSet.iss` 生成的安装包（默认安装为 `%LOCALAPPDATA%\Programs\ReelSet\ReelSet.exe`，含快捷方式与卸载项）。
+- `dist/ReelSet-Portable-<版本号>-x64.zip`：免安装便携压缩包，内部为 `ReelSet/ReelSet.exe`（由 Release 可执行文件重命名而来）及 `ReelSet/使用说明.txt`。

@@ -1,6 +1,6 @@
 [package]
 name = "nsh-app-reelset"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 publish = false
 description = "ReelSet (映集) - Local-first, non-destructive desktop media asset manager built with native Rust + NSH"
